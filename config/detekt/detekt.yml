@@ -1,0 +1,32 @@
+# Only overrides on top of detekt's default config (buildUponDefaultConfig = true).
+style:
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'android.util.Log'
+        reason: 'No logging of vault data (REQ-8.5). Use a debug-only logger that never receives secrets.'
+      - value: 'androidx.compose.ui.window.Dialog'
+        reason: 'Use SecureDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.ui.window.Popup'
+        reason: 'Use SecurePopup from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.AlertDialog'
+        reason: 'Use SecureAlertDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.BasicAlertDialog'
+        reason: 'Use SecureAlertDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.ModalBottomSheet'
+        reason: 'Use SecureBottomSheet from ui.designsystem.secure (REQ-7.2).'
+    excludes:
+      - '**/ui/designsystem/secure/**'
+  MagicNumber:
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/ui/designsystem/**'
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - 'Composable'
+complexity:
+  LongParameterList:
+    ignoreAnnotated:
+      - 'Composable'

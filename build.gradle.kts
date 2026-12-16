@@ -3,4 +3,6 @@ plugins {
     // Pins the Kotlin Gradle Plugin version used by AGP's built-in Kotlin support.
     alias(libs.plugins.kotlin.android) apply false
     alias(libs.plugins.kotlin.compose) apply false
+    alias(libs.plugins.ktlint) apply false
+    alias(libs.plugins.detekt) apply false
 }

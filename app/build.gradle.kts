@@ -1,6 +1,8 @@
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.ktlint)
+    alias(libs.plugins.detekt)
 }
 
 android {
@@ -35,7 +37,47 @@ android {
     buildFeatures {
         compose = true
     }
+
+    lint {
+        warningsAsErrors = true
+        abortOnError = true
+        checkDependencies = true
+        // New library versions are chosen deliberately (see design.md section 11), not by lint.
+        disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
+    }
 }
+
+ktlint {
+    version.set(libs.versions.ktlint.get())
+    android.set(true)
+}
+
+detekt {
+    buildUponDefaultConfig = true
+    config.setFrom(rootProject.file("config/detekt/detekt.yml"))
+    source.setFrom("src/main/java", "src/test/java", "src/androidTest/java")
+}
+
+// Bans that detekt cannot express without type resolution.
+val checkForbiddenPatterns by tasks.registering {
+    group = "verification"
+    description = "Fails on destructive Room migrations anywhere in app sources."
+    val sources = fileTree("src") { include("**/*.kt") }
+    val appDir = projectDir
+    inputs.files(sources)
+    doLast {
+        val banned = listOf("fallbackToDestructiveMigration")
+        val hits =
+            sources.files.flatMap { file ->
+                file.readLines().mapIndexedNotNull { i, line ->
+                    banned.firstOrNull { line.contains(it) }?.let { "${file.relativeTo(appDir)}:${i + 1}: $it is forbidden" }
+                }
+            }
+        if (hits.isNotEmpty()) throw GradleException(hits.joinToString("\n"))
+    }
+}
+
+tasks.named("check") { dependsOn(checkForbiddenPatterns) }
 
 kotlin {
     jvmToolchain(17)
