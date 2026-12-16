@@ -18,8 +18,8 @@ Konteks
 Pecah proyek menjadi spec berikut, dikerjakan berurutan:
 1. vault-foundation: hierarki kunci, Room + SQLCipher, setup PIN, biometrik, layar kunci,
    auto-lock, FLAG_SECURE.
-2. vault-entries: daftar, cari, tambah/edit, ketuk untuk salin + clipboard, swipe kiri edit,
-   swipe kanan hapus + undo, tekan lama multi-select hapus. Data ditulis sebagai versi sejak awal.
+2. vault-entries: daftar, cari, tambah/edit, ketuk untuk salin + clipboard, ketuk dua kali untuk popup
+   lihat password, swipe kiri edit, swipe kanan hapus + undo, tekan lama multi-select hapus. Data ditulis sebagai versi sejak awal.
 3. entry-history: layar riwayat versi dan pulihkan versi.
 4. backup-restore: ekspor .stored terenkripsi, import sekali jalan, snapshot sebelum import.
 5. hardening-release: Baseline Profile, Macrobenchmark, uji keamanan, aksesibilitas, konfigurasi rilis.
