@@ -31,7 +31,8 @@ inclusion: always
 - security/ : session lock, auto-lock, FLAG_SECURE, clipboard.
 
 ## Model data minimum
-- entries: id (UUID), current_version_id, created_at, deleted_at (soft delete untuk undo).
+- entries: id (UUID), current_version_id, created_at, deleted_at (soft delete untuk undo), sort_index (urutan manual,
+  bukan bagian dari versi).
 - entry_versions: id, entry_id, version_no, title, url, username, password_ct (ciphertext), password_nonce, created_at, change_note.
 - Satu entri = banyak versi; versi tidak pernah di-update atau dihapus kecuali entrinya dihapus permanen.
 
@@ -45,5 +46,8 @@ inclusion: always
 ## Testing
 - Unit test kripto: known-answer test, ciphertext dimodifikasi harus ditolak, password salah harus ditolak.
 - Instrumented test: Room + SQLCipher, migrasi skema, alur backup lalu import bolak-balik.
-- Compose UI test: ketuk = salin, swipe kiri = edit, swipe kanan = hapus + undo, tekan lama = multi-select.
+- Compose UI test: ketuk = salin, ketuk dua kali = popup lihat password (salin tetap terjadi di ketukan pertama),
+  swipe kiri = edit, swipe kanan = hapus + undo, tekan lama = multi-select.
 - Lint: ktlint + detekt + Android Lint, semua wajib lulus di PR.
+- Compose UI test urutkan: tekan lama + seret memindahkan baris dan menyimpan sort_index dalam satu transaksi setelah dilepas
+  (bukan per frame), tekan lama tanpa seret = multi-select, seret nonaktif saat mencari, aksi TalkBack pindah atas/bawah.

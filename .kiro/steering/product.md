@@ -30,11 +30,28 @@ Pengguna Android perorangan yang ingin menyimpan kredensial tanpa menitipkannya 
 - Di form edit, username dan url punya tombol salin sendiri.
 
 ### Daftar (layar utama)
-- Tampil sebagai list, urut abjad title; ada kolom cari (title, url, username).
+- Tampil sebagai list dengan kolom cari (title, url, username). Urutan default abjad title; bisa diganti ke urutan manual.
 - Ketuk baris = salin password ke clipboard. Satu ketukan, tanpa dialog. Baris memberi tanda "Disalin" singkat.
+- Ketuk dua kali baris = buka popup "Lihat password". Tujuannya melihat password dengan cepat, terutama untuk diketik di perangkat lain.
+  - Ketukan pertama tetap langsung menyalin (tidak ditunda menunggu ketukan kedua); ketukan kedua dalam jendela double-tap membuka popup.
+  - Popup menampilkan judul, username, panjang password, dan password penuh dalam font monospace besar, dikelompokkan per 4 karakter
+    dengan nomor posisi, dan warna berbeda untuk huruf besar, huruf kecil, angka, dan simbol agar mudah diketik ulang.
+  - Tombol: Salin dan Tutup. Popup tertutup otomatis setelah 60 detik (hitung mundur terlihat), saat aplikasi ke background,
+    atau saat vault terkunci. Layar tetap menyala selama popup terbuka.
 - Swipe ke kiri (gesture kanan ke kiri) = buka edit.
 - Swipe ke kanan (gesture kiri ke kanan) = hapus, dengan snackbar Undo selama 5 detik.
 - Tekan lama = masuk mode multi-select; baris bisa ditandai lalu dihapus sekaligus (dengan konfirmasi jumlah).
+- Urutkan dengan seret: tekan lama lalu seret baris ke atas atau ke bawah untuk memindahkannya.
+  Tekan lama lalu lepas tanpa menyeret tetap masuk mode multi-select.
+  - Baris yang diseret terangkat (garis dan bayangan), baris lain bergeser memberi tempat, dan daftar menggulir
+    otomatis saat baris mendekati tepi atas atau bawah.
+  - Chip "Urutan" di bawah kolom cari membuka bottom sheet "Urutkan daftar" dengan pilihan: A-Z (default),
+    Z-A, Terakhir diubah (waktu versi terbaru), dan Manual. Pilihan diingat sebagai preferensi aplikasi.
+  - Seret pertama saat urutan bukan Manual mengubah urutan ke Manual (mulai dari urutan yang sedang tampil)
+    dengan snackbar Urungkan.
+  - Selama pencarian aktif, seret dinonaktifkan.
+  - Mengubah urutan tidak membuat versi baru entri. Urutan manual ikut tersimpan di backup dan dipulihkan saat import.
+  - Aksesibilitas: aksi kustom TalkBack "Pindah ke atas" dan "Pindah ke bawah" sebagai pengganti seret.
 - Empty state yang menjelaskan cara menambah entri pertama.
 
 ### Riwayat versi

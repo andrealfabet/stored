@@ -51,6 +51,16 @@ Tidak bisa dijamin (tulis di design.md sebagai batasan):
 - filterTouchesWhenObscured pada PIN pad dan konfirmasi hapus.
 - Jangan tampilkan rahasia di Toast atau notifikasi.
 
+## Popup lihat password (ketuk dua kali)
+- Satu-satunya tempat password tampil penuh di luar form edit. Dialog wajib SecureFlagPolicy.SecureOn.
+- Password didekripsi saat popup dibuka, dipegang sebagai CharArray di state popup (bukan UiState daftar),
+  dan di-wipe (fill(0)) saat popup ditutup.
+- Tutup otomatis: 60 detik, aplikasi ke background, layar mati, atau vault terkunci.
+- FLAG_KEEP_SCREEN_ON hanya selama popup terbuka, dilepas saat ditutup.
+- Isi password tidak diumumkan otomatis oleh aksesibilitas (tanpa live region); TalkBack membacanya per karakter
+  hanya jika pengguna memfokuskan elemen password.
+- Wajib diuji: FLAG_SECURE aktif di popup, tutup otomatis 60 detik dan saat background, state di-wipe setelah ditutup.
+
 ## Clipboard
 - ClipData ditandai sensitif: ClipDescription.EXTRA_IS_SENSITIVE (API 33+), atau extra
   "android.content.extra.IS_SENSITIVE" di bawah API 33.
@@ -64,7 +74,8 @@ Header (polos, tetapi diautentikasi sebagai AAD):
 - magic "STRD" (4 byte), format_version (u16), kdf_id (u8, 1 = Argon2id),
   argon2 memory_kib (u32), iterations (u32), parallelism (u8), salt (16 byte), nonce (12 byte).
 Body: AES-256-GCM(key = Argon2id(password backup, salt), AAD = seluruh header)
-  atas payload terkompresi berisi created_at, app_version, dan semua entri beserta seluruh versinya.
+  atas payload terkompresi berisi created_at, app_version, dan semua entri beserta seluruh versinya,
+  serta mode urutan dan sort_index.
 Aturan:
 - Argon2id backup minimal m = 64 MiB, t = 3, p = 1; kalibrasi sekitar 1 detik; parameter disimpan di header.
 - Password backup minimal 12 karakter, diketik dua kali, terpisah dari PIN.
