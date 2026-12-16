@@ -32,6 +32,12 @@ Pengguna Android perorangan yang ingin menyimpan kredensial tanpa menitipkannya 
 ### Daftar (layar utama)
 - Tampil sebagai list, urut abjad title; ada kolom cari (title, url, username).
 - Ketuk baris = salin password ke clipboard. Satu ketukan, tanpa dialog. Baris memberi tanda "Disalin" singkat.
+- Ketuk dua kali baris = buka popup "Lihat password". Tujuannya melihat password dengan cepat, terutama untuk diketik di perangkat lain.
+  - Ketukan pertama tetap langsung menyalin (tidak ditunda menunggu ketukan kedua); ketukan kedua dalam jendela double-tap membuka popup.
+  - Popup menampilkan judul, username, panjang password, dan password penuh dalam font monospace besar, dikelompokkan per 4 karakter
+    dengan nomor posisi, dan warna berbeda untuk huruf besar, huruf kecil, angka, dan simbol agar mudah diketik ulang.
+  - Tombol: Salin dan Tutup. Popup tertutup otomatis setelah 60 detik (hitung mundur terlihat), saat aplikasi ke background,
+    atau saat vault terkunci. Layar tetap menyala selama popup terbuka.
 - Swipe ke kiri (gesture kanan ke kiri) = buka edit.
 - Swipe ke kanan (gesture kiri ke kanan) = hapus, dengan snackbar Undo selama 5 detik.
 - Tekan lama = masuk mode multi-select; baris bisa ditandai lalu dihapus sekaligus (dengan konfirmasi jumlah).

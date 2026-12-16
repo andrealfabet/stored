@@ -45,5 +45,6 @@ inclusion: always
 ## Testing
 - Unit test kripto: known-answer test, ciphertext dimodifikasi harus ditolak, password salah harus ditolak.
 - Instrumented test: Room + SQLCipher, migrasi skema, alur backup lalu import bolak-balik.
-- Compose UI test: ketuk = salin, swipe kiri = edit, swipe kanan = hapus + undo, tekan lama = multi-select.
+- Compose UI test: ketuk = salin, ketuk dua kali = popup lihat password (salin tetap terjadi di ketukan pertama),
+  swipe kiri = edit, swipe kanan = hapus + undo, tekan lama = multi-select.
 - Lint: ktlint + detekt + Android Lint, semua wajib lulus di PR.
