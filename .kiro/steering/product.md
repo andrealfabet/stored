@@ -30,11 +30,20 @@ Pengguna Android perorangan yang ingin menyimpan kredensial tanpa menitipkannya 
 - Di form edit, username dan url punya tombol salin sendiri.
 
 ### Daftar (layar utama)
-- Tampil sebagai list, urut abjad title; ada kolom cari (title, url, username).
+- Tampil sebagai list dengan kolom cari (title, url, username). Urutan default abjad title; bisa diganti ke urutan manual.
 - Ketuk baris = salin password ke clipboard. Satu ketukan, tanpa dialog. Baris memberi tanda "Disalin" singkat.
 - Swipe ke kiri (gesture kanan ke kiri) = buka edit.
 - Swipe ke kanan (gesture kiri ke kanan) = hapus, dengan snackbar Undo selama 5 detik.
 - Tekan lama = masuk mode multi-select; baris bisa ditandai lalu dihapus sekaligus (dengan konfirmasi jumlah).
+- Urutkan dengan seret: tekan lama lalu seret baris ke atas atau ke bawah untuk memindahkannya.
+  Tekan lama lalu lepas tanpa menyeret tetap masuk mode multi-select.
+  - Baris yang diseret terangkat (garis dan bayangan), baris lain bergeser memberi tempat, dan daftar menggulir
+    otomatis saat baris mendekati tepi atas atau bawah.
+  - Chip "Urutan" di bawah kolom cari memilih A-Z atau Manual. Seret pertama saat A-Z mengubah urutan ke Manual
+    (mulai dari urutan saat itu) dengan snackbar Urungkan.
+  - Selama pencarian aktif, seret dinonaktifkan.
+  - Mengubah urutan tidak membuat versi baru entri. Urutan manual ikut tersimpan di backup dan dipulihkan saat import.
+  - Aksesibilitas: aksi kustom TalkBack "Pindah ke atas" dan "Pindah ke bawah" sebagai pengganti seret.
 - Empty state yang menjelaskan cara menambah entri pertama.
 
 ### Riwayat versi

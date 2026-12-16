@@ -64,7 +64,8 @@ Header (polos, tetapi diautentikasi sebagai AAD):
 - magic "STRD" (4 byte), format_version (u16), kdf_id (u8, 1 = Argon2id),
   argon2 memory_kib (u32), iterations (u32), parallelism (u8), salt (16 byte), nonce (12 byte).
 Body: AES-256-GCM(key = Argon2id(password backup, salt), AAD = seluruh header)
-  atas payload terkompresi berisi created_at, app_version, dan semua entri beserta seluruh versinya.
+  atas payload terkompresi berisi created_at, app_version, dan semua entri beserta seluruh versinya,
+  serta mode urutan dan sort_index.
 Aturan:
 - Argon2id backup minimal m = 64 MiB, t = 3, p = 1; kalibrasi sekitar 1 detik; parameter disimpan di header.
 - Password backup minimal 12 karakter, diketik dua kali, terpisah dari PIN.
