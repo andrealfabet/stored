@@ -1,6 +1,6 @@
 # Tasks: vault-foundation (spec 1 dari 5)
 
-Status: **draft, menunggu review**
+Status: **disetujui** (review 16 Des 2026)
 Requirements: [requirements.md](requirements.md) (disetujui) · Design: [design.md](design.md) (disetujui)
 
 ## Aturan
