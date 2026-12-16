@@ -39,8 +39,10 @@ Pengguna Android perorangan yang ingin menyimpan kredensial tanpa menitipkannya 
   Tekan lama lalu lepas tanpa menyeret tetap masuk mode multi-select.
   - Baris yang diseret terangkat (garis dan bayangan), baris lain bergeser memberi tempat, dan daftar menggulir
     otomatis saat baris mendekati tepi atas atau bawah.
-  - Chip "Urutan" di bawah kolom cari memilih A-Z atau Manual. Seret pertama saat A-Z mengubah urutan ke Manual
-    (mulai dari urutan saat itu) dengan snackbar Urungkan.
+  - Chip "Urutan" di bawah kolom cari membuka bottom sheet "Urutkan daftar" dengan pilihan: A-Z (default),
+    Z-A, Terakhir diubah (waktu versi terbaru), dan Manual. Pilihan diingat sebagai preferensi aplikasi.
+  - Seret pertama saat urutan bukan Manual mengubah urutan ke Manual (mulai dari urutan yang sedang tampil)
+    dengan snackbar Urungkan.
   - Selama pencarian aktif, seret dinonaktifkan.
   - Mengubah urutan tidak membuat versi baru entri. Urutan manual ikut tersimpan di backup dan dipulihkan saat import.
   - Aksesibilitas: aksi kustom TalkBack "Pindah ke atas" dan "Pindah ke bawah" sebagai pengganti seret.
