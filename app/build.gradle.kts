@@ -79,6 +79,79 @@ val checkForbiddenPatterns by tasks.registering {
 
 tasks.named("check") { dependsOn(checkForbiddenPatterns) }
 
+/**
+ * REQ-8.1 to REQ-8.3: the merged manifest (including every dependency) must not request INTERNET,
+ * must disable Android backup, and may export only the launcher activity.
+ */
+abstract class VerifyMergedManifestTask : DefaultTask() {
+    @get:InputFile
+    abstract val mergedManifest: RegularFileProperty
+
+    /** Exported components accepted in this variant (e.g. the debug-only Compose preview activity). */
+    @get:Input
+    abstract val allowedExported: ListProperty<String>
+
+    @TaskAction
+    fun verify() {
+        val androidNs = "http://schemas.android.com/apk/res/android"
+        val factory =
+            javax.xml.parsers.DocumentBuilderFactory
+                .newInstance()
+                .apply { isNamespaceAware = true }
+        val doc = factory.newDocumentBuilder().parse(mergedManifest.get().asFile)
+        val problems = mutableListOf<String>()
+
+        val permissions = doc.getElementsByTagName("uses-permission")
+        for (i in 0 until permissions.length) {
+            val name = (permissions.item(i) as org.w3c.dom.Element).getAttributeNS(androidNs, "name")
+            if (name == "android.permission.INTERNET") problems += "INTERNET permission is declared"
+        }
+
+        val app = doc.getElementsByTagName("application").item(0) as org.w3c.dom.Element
+        if (app.getAttributeNS(androidNs, "allowBackup") != "false") problems += "android:allowBackup must be false"
+        if (app.getAttributeNS(androidNs, "dataExtractionRules").isEmpty()) problems += "android:dataExtractionRules missing"
+        if (app.getAttributeNS(androidNs, "fullBackupContent").isEmpty()) problems += "android:fullBackupContent missing"
+
+        for (tag in listOf("activity", "activity-alias", "service", "receiver", "provider")) {
+            val nodes = doc.getElementsByTagName(tag)
+            for (i in 0 until nodes.length) {
+                val el = nodes.item(i) as org.w3c.dom.Element
+                if (el.getAttributeNS(androidNs, "exported") != "true") continue
+                val componentName = el.getAttributeNS(androidNs, "name")
+                // Only the system and the shell hold DUMP, so components guarded by it are not reachable by apps.
+                if (el.getAttributeNS(androidNs, "permission") == "android.permission.DUMP") continue
+                if (componentName in allowedExported.get()) continue
+                val isLauncher =
+                    tag == "activity" &&
+                        el.getElementsByTagName("category").let { cats ->
+                            (0 until cats.length).any {
+                                (cats.item(it) as org.w3c.dom.Element).getAttributeNS(androidNs, "name") ==
+                                    "android.intent.category.LAUNCHER"
+                            }
+                        }
+                if (!isLauncher) problems += "$tag $componentName is exported"
+            }
+        }
+
+        if (problems.isNotEmpty()) throw GradleException("Merged manifest check failed:\n- " + problems.joinToString("\n- "))
+    }
+}
+
+androidComponents {
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val verify =
+            tasks.register<VerifyMergedManifestTask>("verify${name}MergedManifest") {
+                group = "verification"
+                mergedManifest.set(variant.artifacts.get(com.android.build.api.artifact.SingleArtifact.MERGED_MANIFEST))
+                allowedExported.set(
+                    if (variant.buildType == "debug") listOf("androidx.compose.ui.tooling.PreviewActivity") else emptyList(),
+                )
+            }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
+    }
+}
+
 kotlin {
     jvmToolchain(17)
 }
