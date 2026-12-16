@@ -1,6 +1,6 @@
 # Requirements: vault-foundation (spec 1 dari 5)
 
-Status: **draft, menunggu review**
+Status: **disetujui** (review 16 Des 2026, dengan revisi: jeda setelah 3 kali salah)
 Tiket: STR-4 · Branch: `feature/STR-4-spec-vault-foundation`
 Sumber kebenaran: `.kiro/steering/` (product.md, tech.md, security.md, git-workflow.md)
 Desain yang disetujui: https://claude.ai/artifact/11w5GYuEqXFqSUtV1wp5wU (halaman "Desain UI")
@@ -83,10 +83,11 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-3.3 | WHEN PIN yang dimasukkan benar, THE SYSTEM SHALL membuka sesi dan menampilkan layar setelah unlock. |
 | REQ-3.4 | IF PIN salah, THEN THE SYSTEM SHALL memberi umpan balik singkat (getar dan pesan), mengosongkan titik, dan menambah hitungan gagal. |
 | REQ-3.5 | THE SYSTEM SHALL menyimpan hitungan gagal secara persisten, sehingga tidak ter-reset karena aplikasi ditutup atau proses dimatikan. |
-| REQ-3.6 | WHEN hitungan gagal mencapai 5, THE SYSTEM SHALL memulai jeda 30 detik, lalu menggandakan durasi jeda untuk setiap kegagalan berikutnya (60, 120, ... detik). |
+| REQ-3.6 | WHEN hitungan gagal mencapai 3, THE SYSTEM SHALL memulai jeda 30 detik, lalu menggandakan durasi jeda untuk setiap kegagalan berikutnya (60, 120, ... detik). |
 | REQ-3.7 | WHILE jeda berlangsung, THE SYSTEM SHALL menonaktifkan tombol angka, menampilkan hitung mundur, dan tetap mengizinkan sidik jari bila aktif. |
 | REQ-3.8 | THE SYSTEM SHALL menghitung jeda dengan jam monotonic, sehingga mengubah jam sistem tidak mempersingkat jeda. |
 | REQ-3.9 | WHEN unlock berhasil (PIN atau sidik jari), THE SYSTEM SHALL mengatur ulang hitungan gagal ke 0. |
+| REQ-3.11 | THE SYSTEM SHALL tidak menghitung kegagalan sidik jari sebagai percobaan PIN gagal. |
 | REQ-3.10 | THE SYSTEM SHALL memverifikasi PIN hanya dengan mencoba membuka bungkus VK, tanpa menyimpan hash PIN terpisah. |
 
 ### REQ-4 Membuka kunci dengan sidik jari
@@ -115,7 +116,7 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-5.5 | WHEN setup berjalan, THE SYSTEM SHALL mengkalibrasi parameter Argon2id agar derivasi pinKey memakan sekitar 300-500 ms di perangkat itu, lalu menyimpan parameter dan salt bersama blob. |
 | REQ-5.6 | THE SYSTEM SHALL menurunkan dbKey dan fieldKey dari VK dengan HKDF-SHA256 memakai label "stored/db/v1" dan "stored/field/v1". |
 | REQ-5.7 | THE SYSTEM SHALL mengenkripsi seluruh database dengan SQLCipher (`net.zetetic:sqlcipher-android`) memakai dbKey sebagai raw key, lewat Room `openHelperFactory`. |
-| REQ-5.8 | THE SYSTEM SHALL membuat skema database versi 1 berisi tabel `entries` dan `entry_versions` sesuai model data di tech.md, dengan strategi migrasi eksplisit (tanpa destructive migration). |
+| REQ-5.8 | THE SYSTEM SHALL membuat skema database versi 1 berisi tabel `entries` (termasuk `sort_index`) dan `entry_versions` sesuai model data di tech.md, dengan strategi migrasi eksplisit (tanpa destructive migration). |
 | REQ-5.9 | IF blob kunci atau ciphertext gagal diautentikasi GCM, THEN THE SYSTEM SHALL menolaknya dan tidak pernah memakai hasil dekripsi parsial. |
 | REQ-5.10 | THE SYSTEM SHALL tidak memakai `androidx.security:security-crypto` maupun `net.zetetic:android-database-sqlcipher`. |
 
@@ -167,7 +168,7 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-9.3 | IF PIN lama salah saat Ganti PIN, THEN THE SYSTEM SHALL memperlakukannya sebagai percobaan gagal (REQ-3.4 sampai REQ-3.7). |
 | REQ-9.4 | THE SYSTEM SHALL menyediakan pilihan "Kunci otomatis" (Langsung, 30 detik, 1 menit, 5 menit) yang langsung berlaku. |
 | REQ-9.5 | THE SYSTEM SHALL menyediakan switch "Hapus vault setelah 10 kali gagal" (default mati); menyalakannya meminta konfirmasi dengan peringatan bahwa data akan hilang permanen. |
-| REQ-9.6 | WHILE opsi hapus vault aktif, WHEN hitungan gagal mencapai 10 berturut-turut, THE SYSTEM SHALL menghapus database, semua blob, dan semua kunci Keystore milik Stored, lalu kembali ke REQ-1.1. |
+| REQ-9.6 | WHILE opsi hapus vault aktif, WHEN hitungan gagal mencapai 10 berturut-turut (dengan jeda REQ-3.6 tetap berlaku sebelumnya), THE SYSTEM SHALL menghapus database, semua blob, dan semua kunci Keystore milik Stored, lalu kembali ke REQ-1.1. |
 
 ### REQ-10 Tampilan dan aksesibilitas layar fondasi
 
@@ -188,26 +189,24 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-NF.4 | THE SYSTEM SHALL lulus ktlint, detekt, dan Android Lint, serta unit test dan instrumented test untuk setiap REQ di spec ini. |
 | REQ-NF.5 | THE SYSTEM SHALL lulus uji kripto: known-answer test HKDF dan AES-GCM, ciphertext atau blob yang diubah 1 byte ditolak, PIN salah ditolak. |
 
-## Asumsi
+## Keputusan review
 
-Bagian ini mencatat keputusan yang tidak tertulis eksplisit di steering atau desain. Mohon dikonfirmasi saat review.
+Semua asumsi draft dikonfirmasi pengguna pada 16 Des 2026, dengan satu revisi.
 
-1. **Konfirmasi PIN (REQ-1.4).** Desain hanya punya layar "Buat PIN". Karena PIN tidak bisa dipulihkan, saya menambahkan langkah "Ulangi PIN" dengan tata letak yang sama (judul berbeda), masih di langkah 1.
-2. **Panjang maksimal PIN 16 digit (REQ-1.2).** Steering hanya menyebut minimal 6.
-3. **Sidik jari tetap bisa dipakai saat jeda PIN (REQ-3.7).** Desain `ui-04` menampilkan tombol sidik jari tetap aktif.
-4. **Prompt sidik jari muncul otomatis sekali (REQ-4.1)** saat layar kunci tampil.
-5. **Jeda dihitung dengan jam monotonic (REQ-3.8).** Setelah perangkat di-restart, sisa jeda dimulai ulang penuh, karena jam monotonic ter-reset saat boot.
-6. **Layar setelah unlock** di spec ini adalah "Daftar kosong"; spec 2 menggantinya dengan daftar sungguhan.
-7. **Pengaturan** di spec ini hanya berisi bagian Keamanan; baris clipboard ditambahkan di spec 2 dan bagian Data di spec 4.
-8. **Kolom `sort_index`** (dari PR #3, STR-3) ditambahkan ke skema versi 1 jika PR #3 sudah disetujui sebelum design.md; jika belum, ditambahkan lewat migrasi di spec 2.
+1. **Konfirmasi PIN (REQ-1.4): disetujui.** Langkah "Ulangi PIN" memakai tata letak layar Buat PIN dengan judul berbeda, masih langkah 1.
+2. **Panjang PIN (REQ-1.2): minimal 6, maksimal 16 digit.**
+3. **Jeda (REQ-3.6): direvisi, jeda dimulai setelah 3 kali salah** (sebelumnya 5). security.md ikut diubah.
+4. **Hapus vault setelah 10 kali gagal (REQ-9.6):** jeda bertingkat tetap berlaku sebelum percobaan ke-10.
+5. **Sidik jari (REQ-3.11):** kegagalan sidik jari tidak dihitung sebagai percobaan PIN gagal.
+6. **Asal branch:** spec dibuat dari `main`, karena `main` berisi yang sudah disetujui. STR-1 sampai STR-3 masuk `main` lewat `release/0.1`.
+7. **`sort_index`** (STR-3 disetujui) masuk skema versi 1 (REQ-5.8).
 
-## Pertanyaan terbuka
-
-1. Apakah langkah "Ulangi PIN" (asumsi 1) disetujui, atau PIN cukup diketik sekali?
-2. Apakah PIN boleh lebih dari 16 digit, atau perlu batas lain?
-3. Saat opsi "Hapus vault setelah 10 kali gagal" aktif, apakah jeda bertingkat tetap berlaku sebelum percobaan ke-10? (Usulan: ya, jeda tetap berlaku.)
-4. Apakah kegagalan sidik jari ikut dihitung sebagai percobaan gagal? (Usulan: tidak; batas percobaan sidik jari sudah diatur sistem Android.)
-5. STR-2 dan STR-3 masih berupa PR ke `develop`, sedangkan branch spec ini dibuat dari `main`. Apakah spec boleh merujuk steering dari `develop`, atau steering perlu masuk `main` lebih dulu?
+Asumsi lain dari draft tetap berlaku:
+- Sidik jari tetap bisa dipakai saat jeda PIN (REQ-3.7), sesuai desain `ui-04`.
+- Prompt sidik jari muncul otomatis sekali saat layar kunci tampil (REQ-4.1).
+- Jeda dihitung dengan jam monotonic; setelah restart perangkat, sisa jeda dimulai ulang penuh (REQ-3.8).
+- Layar setelah unlock di spec ini adalah "Daftar kosong"; spec 2 menggantinya dengan daftar sungguhan.
+- Pengaturan di spec ini hanya berisi bagian Keamanan.
 
 ## Keterlacakan ke steering
 
@@ -216,7 +215,7 @@ Bagian ini mencatat keputusan yang tidak tertulis eksplisit di steering atau des
 | product.md: Kunci aplikasi | REQ-1, REQ-2, REQ-3, REQ-4, REQ-6 |
 | product.md: Privasi layar | REQ-7 |
 | security.md: Hierarki kunci | REQ-5, REQ-9.2 |
-| security.md: PIN dan percobaan gagal | REQ-1.2, REQ-3.4 sampai REQ-3.9, REQ-9.5, REQ-9.6 |
+| security.md: PIN dan percobaan gagal | REQ-1.2, REQ-3.4 sampai REQ-3.11, REQ-9.5, REQ-9.6 |
 | security.md: Sesi dan memori | REQ-6 |
 | security.md: Anti-capture | REQ-7 |
 | security.md: Manifest dan build | REQ-8 |
