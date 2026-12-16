@@ -1,6 +1,6 @@
 # Design: vault-foundation (spec 1 dari 5)
 
-Status: **draft, menunggu review**
+Status: **disetujui** (review 16 Des 2026)
 Tiket: STR-4 · Requirements: [requirements.md](requirements.md) (disetujui)
 Desain visual: https://claude.ai/artifact/11w5GYuEqXFqSUtV1wp5wU (halaman "Desain UI": `ui-00` sampai `ui-05`, `ui-11`)
 
