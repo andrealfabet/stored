@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Stored launcher glyph (option G, padlock). 108dp adaptive icon canvas; glyph sits inside the 66dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FF1B1B1F"
+        android:pathData="M53.5 52.5V40.5A12 12 0 0 1 77.5 40.5V50.5H71.5V47.9A1.9 1.9 0 0 0 71.5 44.1V40.5A6 6 0 0 0 59.5 40.5V52.5Z" />
+    <path
+        android:fillColor="#FF1B1B1F"
+        android:fillType="evenOdd"
+        android:pathData="M39.5 49.5H59.5A9 9 0 0 1 68.5 58.5V70.5A9 9 0 0 1 59.5 79.5H39.5A9 9 0 0 1 30.5 70.5V58.5A9 9 0 0 1 39.5 49.5ZM39.5 55.5A3 3 0 0 0 36.5 58.5V70.5A3 3 0 0 0 39.5 73.5H59.5A3 3 0 0 0 62.5 70.5V58.5A3 3 0 0 0 59.5 55.5Z" />
+    <path
+        android:fillColor="#FF1B1B1F"
+        android:pathData="M49.5 59A3.5 3.5 0 0 1 51 65.66V68A1.5 1.5 0 0 1 48 68V65.66A3.5 3.5 0 0 1 49.5 59Z" />
+</vector>
