@@ -1,3 +1,5 @@
+import java.util.zip.ZipFile
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -59,23 +61,24 @@ detekt {
 }
 
 // Bans that detekt cannot express without type resolution.
-val checkForbiddenPatterns by tasks.registering {
-    group = "verification"
-    description = "Fails on destructive Room migrations anywhere in app sources."
-    val sources = fileTree("src") { include("**/*.kt") }
-    val appDir = projectDir
-    inputs.files(sources)
-    doLast {
-        val banned = listOf("fallbackToDestructiveMigration")
-        val hits =
-            sources.files.flatMap { file ->
-                file.readLines().mapIndexedNotNull { i, line ->
-                    banned.firstOrNull { line.contains(it) }?.let { "${file.relativeTo(appDir)}:${i + 1}: $it is forbidden" }
+val checkForbiddenPatterns =
+    tasks.register("checkForbiddenPatterns") {
+        group = "verification"
+        description = "Fails on destructive Room migrations anywhere in app sources."
+        val sources = fileTree("src") { include("**/*.kt") }
+        val appDir = projectDir
+        inputs.files(sources)
+        doLast {
+            val banned = listOf("fallbackToDestructiveMigration")
+            val hits =
+                sources.files.flatMap { file ->
+                    file.readLines().mapIndexedNotNull { i, line ->
+                        banned.firstOrNull { line.contains(it) }?.let { "${file.relativeTo(appDir)}:${i + 1}: $it is forbidden" }
+                    }
                 }
-            }
-        if (hits.isNotEmpty()) throw GradleException(hits.joinToString("\n"))
+            if (hits.isNotEmpty()) throw GradleException(hits.joinToString("\n"))
+        }
     }
-}
 
 tasks.named("check") { dependsOn(checkForbiddenPatterns) }
 
@@ -166,4 +169,59 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+}
+
+/** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */
+abstract class VerifyNoLogCallsTask : DefaultTask() {
+    @get:InputDirectory
+    abstract val apkDir: DirectoryProperty
+
+    @get:InputFile
+    abstract val dexdump: RegularFileProperty
+
+    @get:Internal
+    abstract val workDir: DirectoryProperty
+
+    @TaskAction
+    fun verify() {
+        val apk =
+            apkDir
+                .get()
+                .asFile
+                .walk()
+                .first { it.extension == "apk" }
+        val out =
+            workDir.get().asFile.apply {
+                deleteRecursively()
+                mkdirs()
+            }
+        val logCall = Regex("""invoke-static.*Landroid/util/Log;\.(v|d|i|w|e|wtf|println):""")
+        val hits = mutableListOf<String>()
+        ZipFile(apk).use { zip ->
+            zip.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) }.forEach { entry ->
+                val dex = File(out, entry.name)
+                zip.getInputStream(entry).use { input -> dex.outputStream().use { input.copyTo(it) } }
+                val proc = ProcessBuilder(dexdump.get().asFile.absolutePath, "-d", dex.absolutePath).redirectErrorStream(true).start()
+                proc.inputStream.bufferedReader().useLines { lines ->
+                    lines.filter { logCall.containsMatchIn(it) }.forEach { hits += it.trim() }
+                }
+                proc.waitFor()
+            }
+        }
+        if (hits.isNotEmpty()) {
+            throw GradleException(
+                "Release APK still calls android.util.Log ${hits.size} times, e.g.:\n" + hits.take(5).joinToString("\n"),
+            )
+        }
+        logger.lifecycle("No android.util.Log calls in ${apk.name}")
+    }
+}
+
+tasks.register<VerifyNoLogCallsTask>("verifyReleaseNoLog") {
+    group = "verification"
+    val exe = if (System.getProperty("os.name").startsWith("Windows")) "dexdump.exe" else "dexdump"
+    apkDir.set(layout.buildDirectory.dir("outputs/apk/release"))
+    dexdump.set(androidComponents.sdkComponents.sdkDirectory.map { it.file("build-tools/${android.buildToolsVersion}/$exe") })
+    workDir.set(layout.buildDirectory.dir("tmp/verifyReleaseNoLog"))
+    dependsOn("assembleRelease")
 }
