@@ -57,10 +57,10 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-10 Design system · `feature/STR-10-design-system`
 
-- [ ] **10.1 Tema.** Token warna, tipografi (Space Grotesk dan Inter dibundel, ADR-7), bentuk, jarak dari lembar Fondasi. Test: Compose preview/screenshot test untuk palet dan skala tipografi. _REQ-10.1_
-- [ ] **10.2 Komponen dasar.** Tombol (utama, gelap, bahaya, sekunder, teks, nonaktif), field, switch, snackbar, catatan peringatan. Test: semantics (role, label), target minimal 48 dp. _REQ-10.1, REQ-10.4_
-- [ ] **10.3 `PinKeypad` dan `PinDots`.** Keypad 76 dp, tombol sidik jari dan hapus, `filterTouchesWhenObscured`, titik mengumumkan jumlah digit tanpa digitnya, digit sebagai `CharArray`. Test: Compose UI untuk input, hapus, label TalkBack, state nonaktif. _REQ-1.2, REQ-3.2, REQ-7.3, REQ-10.3_
-- [ ] **10.4 Pembungkus aman.** `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet` dengan `SecureFlagPolicy.SecureOn`. Test instrumented: window dialog dan sheet punya `FLAG_SECURE`. _REQ-7.2, ADR-5_
+- [x] **10.1 Tema.** Token warna, tipografi (Space Grotesk dan Inter dibundel, ADR-7), bentuk, jarak dari lembar Fondasi. Test: Compose preview/screenshot test untuk palet dan skala tipografi. _REQ-10.1_
+- [x] **10.2 Komponen dasar.** Tombol (utama, gelap, bahaya, sekunder, teks, nonaktif), field, switch, snackbar, catatan peringatan. Test: semantics (role, label), target minimal 48 dp. _REQ-10.1, REQ-10.4_
+- [x] **10.3 `PinKeypad` dan `PinDots`.** Keypad 76 dp, tombol sidik jari dan hapus, `filterTouchesWhenObscured`, titik mengumumkan jumlah digit tanpa digitnya, digit sebagai `CharArray`. Test: Compose UI untuk input, hapus, label TalkBack, state nonaktif. _REQ-1.2, REQ-3.2, REQ-7.3, REQ-10.3_
+- [x] **10.4 Pembungkus aman.** `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet` dengan `SecureFlagPolicy.SecureOn`. Test instrumented: window dialog dan sheet punya `FLAG_SECURE`. _REQ-7.2, ADR-5_
 
 ## STR-11 Onboarding · `feature/STR-11-onboarding`
 
