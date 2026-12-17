@@ -62,7 +62,7 @@ abstract class StoredDatabase : RoomDatabase() {
          * SQLCipher's raw key syntax `x'<64 hex>'`: the key is used as is, skipping SQLCipher's own PBKDF2
          * (dbKey already comes from HKDF, so a second KDF would only slow unlock).
          */
-        private fun rawKeySpec(key: ByteArray): ByteArray {
+        internal fun rawKeySpec(key: ByteArray): ByteArray {
             val hex = "0123456789abcdef"
             val out = ByteArray(2 + key.size * 2 + 1)
             out[0] = 'x'.code.toByte()

@@ -196,6 +196,7 @@ dependencies {
     androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
     androidTestImplementation(libs.kotlinx.coroutines.test)
+    androidTestImplementation(libs.room.testing)
 }
 
 /** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */
