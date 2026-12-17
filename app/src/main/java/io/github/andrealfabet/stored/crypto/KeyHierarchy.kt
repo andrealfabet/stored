@@ -82,6 +82,30 @@ class KeyHierarchy(
         }
     }
 
+    /**
+     * Re-wraps VK for [newPin] with a new salt and a new calibration (REQ-9.2). The database is untouched:
+     * VK, and so dbKey and fieldKey, stay the same. Throws [WrongPinException] for a wrong [oldPin].
+     * Both PIN buffers are wiped. The caller writes the returned blob atomically.
+     */
+    fun changePin(
+        oldPin: CharArray,
+        newPin: CharArray,
+        blob: PinBlob,
+    ): PinBlob {
+        val keys =
+            try {
+                unlockWithPin(oldPin, blob)
+            } catch (e: GeneralSecurityException) {
+                newPin.fill('\u0000')
+                throw e
+            }
+        try {
+            return wrapPin(keys.vk, newPin)
+        } finally {
+            keys.wipe()
+        }
+    }
+
     /** Seals [vk] under a fresh salt and calibration. [pin] is wiped; [vk] is not. */
     private fun wrapPin(
         vk: ByteArray,

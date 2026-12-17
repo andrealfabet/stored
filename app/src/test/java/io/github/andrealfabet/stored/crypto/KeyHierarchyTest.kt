@@ -107,6 +107,39 @@ class KeyHierarchyTest {
     }
 
     @Test
+    fun changePinKeepsDbKeyAndSwapsPin() {
+        var calibrations = 0
+        val counting =
+            KeyHierarchy(keystore, calibrate = {
+                calibrations++
+                cheap
+            })
+        val created = counting.createVault(pin())
+        val dbKeyBefore = created.keys.dbKey.copyOf()
+
+        val changed = counting.changePin(pin(), pin("90817263"), created.pin)
+        assertEquals(2, calibrations)
+        assertFalse(changed.salt.contentEquals(created.pin.salt))
+
+        val opened = counting.unlockWithPin(pin("90817263"), changed)
+        assertArrayEquals(dbKeyBefore, opened.dbKey)
+        assertArrayEquals(created.keys.fieldKey, opened.fieldKey)
+        assertThrows(WrongPinException::class.java) { counting.unlockWithPin(pin(), changed) }
+    }
+
+    @Test
+    fun changePinWithWrongOldPinFailsAndWipesBoth() {
+        val created = hierarchy.createVault(pin())
+        val oldPin = pin("111111")
+        val newPin = pin("222222")
+        assertThrows(WrongPinException::class.java) { hierarchy.changePin(oldPin, newPin, created.pin) }
+        assertTrue(oldPin.all { it == '\u0000' })
+        assertTrue(newPin.all { it == '\u0000' })
+        // The original blob still opens with the original PIN.
+        assertArrayEquals(created.keys.vk, hierarchy.unlockWithPin(pin(), created.pin).vk)
+    }
+
+    @Test
     fun wipeZeroesAllKeys() {
         val keys = hierarchy.createVault(pin()).keys
         keys.wipe()
