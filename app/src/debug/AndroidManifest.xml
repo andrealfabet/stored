@@ -7,5 +7,9 @@
             android:name="androidx.activity.ComponentActivity"
             android:exported="false"
             tools:replace="android:exported" />
+        <!-- Host for Compose tests of screens that open BiometricPrompt. -->
+        <activity
+            android:name="androidx.fragment.app.FragmentActivity"
+            android:exported="false" />
     </application>
 </manifest>

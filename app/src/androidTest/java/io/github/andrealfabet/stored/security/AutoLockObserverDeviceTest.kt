@@ -26,7 +26,9 @@ class AutoLockObserverDeviceTest {
 
     @After
     fun tearDown() {
+        // Wake and dismiss the keyguard, or later UI tests find no window to draw in.
         shell("input keyevent KEYCODE_WAKEUP")
+        shell("wm dismiss-keyguard")
         scope.cancel()
     }
 
