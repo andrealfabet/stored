@@ -36,3 +36,5 @@ complexity:
   LongParameterList:
     ignoreAnnotated:
       - 'Composable'
+      # Wire-format classes mirror a fixed file layout (keys.json, backup files).
+      - 'Serializable'
