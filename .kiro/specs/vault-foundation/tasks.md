@@ -42,9 +42,9 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-8 Database terenkripsi · `feature/STR-8-sqlcipher-db`
 
-- [ ] **8.1 Entity dan DAO dasar.** `entries` (dengan `sort_index`) dan `entry_versions` sesuai design.md bagian 5, `exportSchema=true`, skema JSON di-commit. Test: skema JSON v1 cocok dengan entity. _REQ-5.8_
-- [ ] **8.2 `StoredDatabase` + SQLCipher.** `System.loadLibrary("sqlcipher")` di `StoredApp`, `SupportOpenHelperFactory(dbKey)`, buka/tutup dikendalikan pemanggil. Test instrumented: database terbuka dengan dbKey; file tidak terbaca sebagai SQLite biasa; kunci salah gagal membuka. _REQ-5.7, ADR-4, ADR-8_
-- [ ] **8.3 Kerangka migrasi.** `MigrationTestHelper` disiapkan, aturan detekt melarang destructive migration (dari 5.3). Test instrumented: membuat database v1 dari skema JSON dan memvalidasinya. _REQ-5.8_
+- [x] **8.1 Entity dan DAO dasar.** `entries` (dengan `sort_index`) dan `entry_versions` sesuai design.md bagian 5, `exportSchema=true`, skema JSON di-commit. Test: skema JSON v1 cocok dengan entity. _REQ-5.8_
+- [x] **8.2 `StoredDatabase` + SQLCipher.** `System.loadLibrary("sqlcipher")` di `StoredApp`, `SupportOpenHelperFactory(dbKey)`, buka/tutup dikendalikan pemanggil. Test instrumented: database terbuka dengan dbKey; file tidak terbaca sebagai SQLite biasa; kunci salah gagal membuka. _REQ-5.7, ADR-4, ADR-8_
+- [x] **8.3 Kerangka migrasi.** `MigrationTestHelper` disiapkan, aturan detekt melarang destructive migration (dari 5.3). Test instrumented: membuat database v1 dari skema JSON dan memvalidasinya. _REQ-5.8_
 
 ## STR-9 Sesi, percobaan, kunci otomatis · `feature/STR-9-session`
 
