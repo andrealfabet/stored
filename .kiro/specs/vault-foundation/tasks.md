@@ -64,10 +64,10 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-11 Onboarding · `feature/STR-11-onboarding`
 
-- [ ] **11.1 `MainActivity` dan `StoredRoot`.** `FragmentActivity`, `FLAG_SECURE` sebelum `setContent`, root memilih onboarding/kunci/aplikasi dari `SessionState`, graf aplikasi diganti saat `Locked`. Test: flag aktif; perubahan state ke `Locked` membersihkan back stack. _REQ-6.5, REQ-6.6, REQ-7.1_
-- [ ] **11.2 Layar Buat PIN dan Ulangi PIN.** Sesuai `ui-01`; tombol Lanjut nonaktif di bawah 6 digit, maksimal 16, mismatch kembali ke pembuatan, status proses saat vault dibuat. Test Compose UI untuk setiap kriteria. _REQ-1.1 sampai REQ-1.5, REQ-1.7_
-- [ ] **11.3 Layar sidik jari.** Sesuai `ui-02`; dilewati bila `BIOMETRIC_STRONG` tidak ada; Aktifkan, batal, Nanti saja. Test: UI dengan `BiometricGate` palsu untuk ketiga hasil. _REQ-2.1 sampai REQ-2.5_
-- [ ] **11.4 Daftar kosong.** Layar `ui-05` sebagai tujuan setelah unlock. Test: tampil setelah setup dan setelah unlock. _REQ-10.2_
+- [x] **11.1 `MainActivity` dan `StoredRoot`.** `FragmentActivity`, `FLAG_SECURE` sebelum `setContent`, root memilih onboarding/kunci/aplikasi dari `SessionState`, graf aplikasi diganti saat `Locked`. Test: flag aktif; perubahan state ke `Locked` membersihkan back stack. _REQ-6.5, REQ-6.6, REQ-7.1_
+- [x] **11.2 Layar Buat PIN dan Ulangi PIN.** Sesuai `ui-01`; tombol Lanjut nonaktif di bawah 6 digit, maksimal 16, mismatch kembali ke pembuatan, status proses saat vault dibuat. Test Compose UI untuk setiap kriteria. _REQ-1.1 sampai REQ-1.5, REQ-1.7_
+- [x] **11.3 Layar sidik jari.** Sesuai `ui-02`; dilewati bila `BIOMETRIC_STRONG` tidak ada; Aktifkan, batal, Nanti saja. Test: UI dengan `BiometricGate` palsu untuk ketiga hasil. _REQ-2.1 sampai REQ-2.5_
+- [x] **11.4 Daftar kosong.** Layar `ui-05` sebagai tujuan setelah unlock. Test: tampil setelah setup dan setelah unlock. _REQ-10.2_
 
 ## STR-12 Layar kunci · `feature/STR-12-lock-screen`
 
