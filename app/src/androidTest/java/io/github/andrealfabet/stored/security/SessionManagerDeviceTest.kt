@@ -1,0 +1,124 @@
+package io.github.andrealfabet.stored.security
+
+import android.content.Context
+import androidx.test.core.app.ApplicationProvider
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.crypto.AndroidKeystoreKeys
+import io.github.andrealfabet.stored.crypto.Argon2Params
+import io.github.andrealfabet.stored.crypto.KeyHierarchy
+import io.github.andrealfabet.stored.data.DataStoreSecurityPrefs
+import io.github.andrealfabet.stored.data.KeyBlob
+import io.github.andrealfabet.stored.data.KeyBlobRead
+import io.github.andrealfabet.stored.data.KeyBlobStore
+import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
+import io.github.andrealfabet.stored.data.StoredDatabase
+import io.github.andrealfabet.stored.data.VaultStorage
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.cancel
+import kotlinx.coroutines.runBlocking
+import org.junit.After
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
+import org.junit.Before
+import org.junit.Test
+import org.junit.runner.RunWith
+import java.io.File
+
+/** REQ-1.8, REQ-6.5, REQ-9.6 against the real Keystore, SQLCipher and DataStore. */
+@RunWith(AndroidJUnit4::class)
+class SessionManagerDeviceTest {
+    private val context: Context = ApplicationProvider.getApplicationContext()
+    private val dbName = "stored-session-test.db"
+    private val keystore =
+        AndroidKeystoreKeys(preferStrongBox = false, aliasPrefix = "stored-session-test", bioRequiresAuth = false)
+    private val hierarchy = KeyHierarchy(keystore, calibrate = { Argon2Params(memoryKiB = 1024, iterations = 1) })
+    private val blobDir = File(context.noBackupFilesDir, "vault-session-test")
+    private val prefsFile = File(context.cacheDir, "session_test.preferences_pb")
+
+    // One DataStore per file per process: each test gets its own scope and closes it in tearDown.
+    private lateinit var scope: CoroutineScope
+    private lateinit var storage: VaultStorage
+
+    private fun newSession(): SessionManager {
+        val limiter = AttemptLimiter(storage.prefs, AndroidMonotonicClock(context))
+        return SessionManager(hierarchy, storage, limiter)
+    }
+
+    private fun pin() = "482913".toCharArray()
+
+    @Before
+    fun setUp() {
+        scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
+        storage =
+            VaultStorage(
+                KeyBlobStore(blobDir),
+                RoomVaultDatabaseFile(context, dbName),
+                keystore,
+                DataStoreSecurityPrefs.create(prefsFile, scope),
+            )
+        runBlocking { storage.eraseAll() }
+    }
+
+    @After
+    fun tearDown() {
+        runBlocking { storage.eraseAll() }
+        scope.cancel()
+        prefsFile.delete()
+        blobDir.deleteRecursively()
+    }
+
+    @Test
+    fun interruptedSetupLeavesNothingAfterNextStart() =
+        runBlocking {
+            // State of a process killed after the database was created but before setupComplete was written.
+            val created = hierarchy.createVault(pin())
+            storage.blobs.write(KeyBlob(setupComplete = false, pin = created.pin))
+            StoredDatabase.open(context, created.keys.dbKey, dbName).close()
+            created.keys.wipe()
+            assertTrue(context.getDatabasePath(dbName).exists())
+            assertTrue(keystore.hasPinKey())
+
+            val session = newSession()
+            session.start()
+
+            assertEquals(SessionState.NoVault, session.state.value)
+            assertEquals(KeyBlobRead.Missing, storage.blobs.read())
+            assertFalse(context.getDatabasePath(dbName).exists())
+            assertFalse(keystore.hasPinKey())
+        }
+
+    @Test
+    fun lockClosesTheRealDatabase() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            session.createVault(pin())
+            val db = session.database
+            assertTrue(db.isOpen)
+            session.lock()
+            assertFalse(db.isOpen)
+            assertEquals(SessionState.Locked, session.state.value)
+            assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))
+            assertTrue(session.database.isOpen)
+            session.lock()
+        }
+
+    @Test
+    fun afterWipeNextStartIsOnboarding() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            session.createVault(pin())
+            session.wipeVault()
+            assertEquals(SessionState.NoVault, session.state.value)
+
+            val restarted = newSession()
+            restarted.start()
+            assertEquals(SessionState.NoVault, restarted.state.value)
+            assertFalse(context.getDatabasePath(dbName).exists())
+            assertFalse(keystore.hasPinKey())
+        }
+}
