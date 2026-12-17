@@ -40,9 +40,10 @@ android {
         compose = true
     }
 
-    // Fakes and interface contracts shared by JVM tests (and, from task 7.2, instrumented tests).
+    // Fakes and interface contracts shared by JVM and instrumented tests.
     sourceSets {
         getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
     }
 
     lint {
@@ -175,6 +176,9 @@ dependencies {
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 /** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */
