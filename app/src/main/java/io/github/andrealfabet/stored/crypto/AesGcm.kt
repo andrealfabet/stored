@@ -69,7 +69,7 @@ class AesGcm(
         const val KEY_BYTES = 32
         const val NONCE_BYTES = 12
         const val TAG_BITS = 128
-        private const val ALGORITHM = "AES"
-        private const val TRANSFORMATION = "AES/GCM/NoPadding"
+        internal const val ALGORITHM = "AES"
+        internal const val TRANSFORMATION = "AES/GCM/NoPadding"
     }
 }

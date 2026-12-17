@@ -21,12 +21,18 @@ style:
     excludes:
       - '**/test/**'
       - '**/androidTest/**'
+      - '**/sharedTest/**'
       - '**/ui/designsystem/**'
 naming:
   FunctionNaming:
     ignoreAnnotated:
       - 'Composable'
 complexity:
+  TooManyFunctions:
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/sharedTest/**'
   LongParameterList:
     ignoreAnnotated:
       - 'Composable'

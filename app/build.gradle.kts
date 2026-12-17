@@ -40,6 +40,11 @@ android {
         compose = true
     }
 
+    // Fakes and interface contracts shared by JVM tests (and, from task 7.2, instrumented tests).
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+    }
+
     lint {
         warningsAsErrors = true
         abortOnError = true
@@ -57,7 +62,7 @@ ktlint {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    source.setFrom("src/main/java", "src/test/java", "src/androidTest/java")
+    source.setFrom("src/main/java", "src/test/java", "src/sharedTest/java", "src/androidTest/java")
 }
 
 // Bans that detekt cannot express without type resolution.
