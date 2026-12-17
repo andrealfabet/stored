@@ -1,0 +1,49 @@
+package io.github.andrealfabet.stored.data
+
+import android.content.Context
+import io.github.andrealfabet.stored.crypto.KeystoreKeys
+import java.io.Closeable
+
+/** An open vault database; [close] closes it and zeroes the key copy SQLCipher holds. */
+interface OpenVaultDatabase : Closeable {
+    val db: StoredDatabase
+}
+
+/** The database file. Abstracted so the session logic runs in JVM tests. */
+interface VaultDatabaseFile {
+    /** Opens or creates the database with [dbKey]; [dbKey] is not kept. */
+    fun open(dbKey: ByteArray): OpenVaultDatabase
+
+    fun delete()
+}
+
+class RoomVaultDatabaseFile(
+    private val context: Context,
+    private val name: String = StoredDatabase.NAME,
+) : VaultDatabaseFile {
+    override fun open(dbKey: ByteArray): OpenVaultDatabase = StoredDatabase.open(context, dbKey, name)
+
+    override fun delete() {
+        // Also removes the -wal, -shm and -journal files.
+        context.deleteDatabase(name)
+    }
+}
+
+/**
+ * Everything on the device that belongs to one vault: keys.json, the database, the Keystore keys and the
+ * security prefs. [eraseAll] is the vault wipe (REQ-9.6) and the cleanup of an unfinished setup (REQ-1.8).
+ */
+class VaultStorage(
+    val blobs: KeyBlobStore,
+    val database: VaultDatabaseFile,
+    val keystore: KeystoreKeys,
+    val prefs: SecurityPrefs,
+) {
+    /** keys.json goes first: without it nothing else can be opened, even if a later step fails. */
+    suspend fun eraseAll() {
+        blobs.wipe()
+        database.delete()
+        keystore.deleteAll()
+        prefs.clear()
+    }
+}

@@ -8,7 +8,6 @@ import io.github.andrealfabet.stored.data.dao.EntryDao
 import io.github.andrealfabet.stored.data.entity.EntryEntity
 import io.github.andrealfabet.stored.data.entity.EntryVersionEntity
 import net.zetetic.database.sqlcipher.SupportOpenHelperFactory
-import java.io.Closeable
 
 /**
  * Vault database, schema version 1 (REQ-5.8). The schema JSON in app/schemas is committed; any later
@@ -84,9 +83,9 @@ abstract class StoredDatabase : RoomDatabase() {
  * exactly as long as this object: [close] closes the database and then zeroes them (ADR-4, REQ-6.4).
  */
 class OpenDatabase internal constructor(
-    val db: StoredDatabase,
+    override val db: StoredDatabase,
     private val keySpec: ByteArray,
-) : Closeable {
+) : OpenVaultDatabase {
     override fun close() {
         db.close()
         keySpec.fill(0)

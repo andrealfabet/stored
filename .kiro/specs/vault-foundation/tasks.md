@@ -48,12 +48,12 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-9 Sesi, percobaan, kunci otomatis · `feature/STR-9-session`
 
-- [ ] **9.1 `SecurityPrefs`.** DataStore untuk nilai non-rahasia di design.md bagian 5. Test: nilai default (kunci otomatis 30 detik, hapus vault mati, biometrik mati). _REQ-6.2, REQ-9.4, REQ-9.5_
-- [ ] **9.2 `AttemptLimiter`.** Hitungan gagal persisten, jeda di kegagalan ke-3 (30 detik, berlipat dua), jam monotonic + boot count, pemicu hapus di ke-10 bila opsi aktif, sidik jari tidak dihitung. Test JVM dengan jam palsu untuk setiap aturan itu. _REQ-3.4 sampai REQ-3.9, REQ-3.11, REQ-9.6_
-- [ ] **9.3 `SessionManager`: setup.** `createVault(pin)` sesuai diagram setup, penanda `setupComplete` paling akhir, bersihkan sisa setup saat start. Test instrumented: proses dihentikan sebelum penanda tertulis, start berikutnya kembali ke onboarding tanpa sisa file atau kunci. _REQ-1.6, REQ-1.8_
-- [ ] **9.4 `SessionManager`: unlock dan lock.** `unlockWithPin` di `Dispatchers.Default`, `unlockWithBiometric`, `lock()` meng-nol-kan VK dan kunci turunan lalu menutup database, `SessionState` sebagai StateFlow, start selalu `Locked`. Test: setelah `lock()` semua ByteArray berisi nol dan database tertutup. _REQ-3.3, REQ-6.1, REQ-6.4, REQ-6.5, REQ-NF.3_
-- [ ] **9.5 Hapus vault.** `wipeVault()`: database, blob, kunci Keystore, prefs vault. Test instrumented: setelah wipe, start berikutnya masuk onboarding. _REQ-9.6_
-- [ ] **9.6 `AutoLockObserver`.** `ProcessLifecycleOwner` + receiver `ACTION_SCREEN_OFF` (`RECEIVER_NOT_EXPORTED`), batas Langsung/30 dtk/1 mnt/5 mnt. Test: unit dengan jam palsu untuk batas; instrumented untuk layar mati. _REQ-6.2, REQ-6.3_
+- [x] **9.1 `SecurityPrefs`.** DataStore untuk nilai non-rahasia di design.md bagian 5. Test: nilai default (kunci otomatis 30 detik, hapus vault mati, biometrik mati). _REQ-6.2, REQ-9.4, REQ-9.5_
+- [x] **9.2 `AttemptLimiter`.** Hitungan gagal persisten, jeda di kegagalan ke-3 (30 detik, berlipat dua), jam monotonic + boot count, pemicu hapus di ke-10 bila opsi aktif, sidik jari tidak dihitung. Test JVM dengan jam palsu untuk setiap aturan itu. _REQ-3.4 sampai REQ-3.9, REQ-3.11, REQ-9.6_
+- [x] **9.3 `SessionManager`: setup.** `createVault(pin)` sesuai diagram setup, penanda `setupComplete` paling akhir, bersihkan sisa setup saat start. Test instrumented: proses dihentikan sebelum penanda tertulis, start berikutnya kembali ke onboarding tanpa sisa file atau kunci. _REQ-1.6, REQ-1.8_
+- [x] **9.4 `SessionManager`: unlock dan lock.** `unlockWithPin` di `Dispatchers.Default`, `unlockWithBiometric`, `lock()` meng-nol-kan VK dan kunci turunan lalu menutup database, `SessionState` sebagai StateFlow, start selalu `Locked`. Test: setelah `lock()` semua ByteArray berisi nol dan database tertutup. _REQ-3.3, REQ-6.1, REQ-6.4, REQ-6.5, REQ-NF.3_
+- [x] **9.5 Hapus vault.** `wipeVault()`: database, blob, kunci Keystore, prefs vault. Test instrumented: setelah wipe, start berikutnya masuk onboarding. _REQ-9.6_
+- [x] **9.6 `AutoLockObserver`.** `ProcessLifecycleOwner` + receiver `ACTION_SCREEN_OFF` (`RECEIVER_NOT_EXPORTED`), batas Langsung/30 dtk/1 mnt/5 mnt. Test: unit dengan jam palsu untuk batas; instrumented untuk layar mati. _REQ-6.2, REQ-6.3_
 
 ## STR-10 Design system · `feature/STR-10-design-system`
 
