@@ -1,0 +1,66 @@
+package io.github.andrealfabet.stored.ui.designsystem
+
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.vector.addPathNodes
+import androidx.compose.ui.unit.dp
+
+/**
+ * The stroke icons drawn on the Fondasi sheet (24 grid, 2 px round stroke). Kept here instead of the
+ * Material icon library so the APK carries only what Stored draws. Tint them with Icon's tint.
+ */
+object StoredIcons {
+    val Fingerprint =
+        icon(
+            "Fingerprint",
+            "M6.5 7.5A7 7 0 0 1 19 12v1.5",
+            "M4.6 10.5A7.6 7.6 0 0 0 4.5 12c0 2 .4 3.6 1 5",
+            "M8.5 19.5c-.7-1.6-1-3.4-1-5.5V12a4.5 4.5 0 0 1 9 0v2c0 1.8-.3 3.6-.8 5",
+            "M12 12v2.5c0 2.3.5 4.4 1.3 6",
+            "M18.8 16.5c-.2 1-.5 2-.9 3",
+        )
+    val Backspace = icon("Backspace", "M21 5H9l-6 7 6 7h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1z", "M17 9l-6 6M11 9l6 6")
+    val Warning = icon("Warning", "M12 3.5l9.5 16.5h-19z", "M12 10v4.5M12 17.2v.1")
+    val Copy =
+        icon(
+            "Copy",
+            "M11 9h7a2 2 0 0 1 2 2v7a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-7a2 2 0 0 1 2-2z",
+            "M5 15V6a2 2 0 0 1 2-2h8",
+        )
+    val Eye =
+        icon(
+            "Eye",
+            "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+        )
+    val Trash = icon("Trash", "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3")
+    val Check = icon("Check", "M5 12.5l4.5 4.5L19 7.5")
+    val Plus = icon("Plus", "M12 5v14M5 12h14")
+
+    private fun icon(
+        name: String,
+        vararg paths: String,
+    ): ImageVector {
+        val builder =
+            ImageVector.Builder(
+                name = name,
+                defaultWidth = 24.dp,
+                defaultHeight = 24.dp,
+                viewportWidth = 24f,
+                viewportHeight = 24f,
+            )
+        for (d in paths) {
+            builder.addPath(
+                pathData = addPathNodes(d),
+                stroke = SolidColor(Color.Black),
+                strokeLineWidth = 2f,
+                strokeLineCap = StrokeCap.Round,
+                strokeLineJoin = StrokeJoin.Round,
+            )
+        }
+        return builder.build()
+    }
+}
