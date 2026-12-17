@@ -3,6 +3,7 @@ package io.github.andrealfabet.stored.crypto
 import io.github.andrealfabet.stored.data.PinBlob
 import java.security.GeneralSecurityException
 import java.security.SecureRandom
+import javax.crypto.Cipher
 
 /** The PIN did not open the inner layer: GCM tag failure under pinKey (REQ-3.10). */
 class WrongPinException(
@@ -106,6 +107,33 @@ class KeyHierarchy(
         }
     }
 
+    /**
+     * Step 1 of turning fingerprint unlock on (REQ-2.3, REQ-9.1): a fresh `stored.bio.wrap` key and its
+     * ENCRYPT cipher. The UI hands the cipher to BiometricPrompt as a CryptoObject, then calls [sealForBiometric].
+     */
+    fun biometricEnrollCipher(): Cipher = keystore.bioEncryptCipher()
+
+    /** Step 2: seals VK with the authenticated cipher. The caller stores the box as `bio` in keys.json. */
+    fun sealForBiometric(
+        authenticatedCipher: Cipher,
+        keys: VaultKeys,
+    ): SealedBox = AuthenticatedCipher.seal(authenticatedCipher, keys.vk, BIO_AAD)
+
+    /**
+     * DECRYPT cipher for the stored bio box, to be authenticated by BiometricPrompt (REQ-4.3). Throws
+     * [BiometricKeyInvalidatedException] after a new enrollment; the caller then runs [disableBiometric].
+     */
+    fun biometricUnlockCipher(bio: SealedBox): Cipher = keystore.bioDecryptCipher(bio.nonce)
+
+    /** Opens VK with the authenticated cipher. Throws [AuthenticationFailedException] for a damaged box. */
+    fun unlockWithBiometric(
+        authenticatedCipher: Cipher,
+        bio: SealedBox,
+    ): VaultKeys = VaultKeys(AuthenticatedCipher.open(authenticatedCipher, bio.ciphertext, BIO_AAD))
+
+    /** Deletes the biometric key; the caller also drops `bio` from keys.json (REQ-9.1). */
+    fun disableBiometric() = keystore.deleteBioKey()
+
     /** Seals [vk] under a fresh salt and calibration. [pin] is wiped; [vk] is not. */
     private fun wrapPin(
         vk: ByteArray,
@@ -131,5 +159,6 @@ class KeyHierarchy(
 
     companion object {
         val PIN_AAD = "stored/pin/v1".toByteArray(Charsets.UTF_8)
+        val BIO_AAD = "stored/bio/v1".toByteArray(Charsets.UTF_8)
     }
 }

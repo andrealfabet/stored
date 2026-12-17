@@ -140,6 +140,62 @@ class KeyHierarchyTest {
     }
 
     @Test
+    fun biometricRoundTrip() {
+        val created = hierarchy.createVault(pin())
+        val bio = hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
+        assertTrue(keystore.hasBioKey())
+        val opened = hierarchy.unlockWithBiometric(hierarchy.biometricUnlockCipher(bio), bio)
+        assertArrayEquals(created.keys.vk, opened.vk)
+        assertArrayEquals(created.keys.dbKey, opened.dbKey)
+        assertFalse(containsBytes(bio.ciphertext, created.keys.vk))
+    }
+
+    @Test
+    fun bioBlobDoesNotOpenThroughPinPath() {
+        val created = hierarchy.createVault(pin())
+        val bio = hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
+        val swapped = PinBlob(created.pin.params, created.pin.salt, bio)
+        assertThrows(AuthenticationFailedException::class.java) { hierarchy.unlockWithPin(pin(), swapped) }
+    }
+
+    @Test
+    fun pinBlobDoesNotOpenThroughBioPath() {
+        val created = hierarchy.createVault(pin())
+        hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
+        val pinOuter = created.pin.outer
+        assertThrows(AuthenticationFailedException::class.java) {
+            hierarchy.unlockWithBiometric(hierarchy.biometricUnlockCipher(pinOuter), pinOuter)
+        }
+    }
+
+    @Test
+    fun bioAadIsBound() {
+        val created = hierarchy.createVault(pin())
+        val box = AuthenticatedCipher.seal(keystore.bioEncryptCipher(), created.keys.vk, KeyHierarchy.PIN_AAD)
+        assertThrows(AuthenticationFailedException::class.java) {
+            hierarchy.unlockWithBiometric(hierarchy.biometricUnlockCipher(box), box)
+        }
+    }
+
+    @Test
+    fun disableBiometricRemovesKeyButKeepsPin() {
+        val created = hierarchy.createVault(pin())
+        val bio = hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
+        hierarchy.disableBiometric()
+        assertFalse(keystore.hasBioKey())
+        assertThrows(BiometricKeyInvalidatedException::class.java) { hierarchy.biometricUnlockCipher(bio) }
+        assertArrayEquals(created.keys.vk, hierarchy.unlockWithPin(pin(), created.pin).vk)
+    }
+
+    @Test
+    fun newEnrollmentInvalidatesBiometric() {
+        val created = hierarchy.createVault(pin())
+        val bio = hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
+        keystore.invalidateBioKey()
+        assertThrows(BiometricKeyInvalidatedException::class.java) { hierarchy.biometricUnlockCipher(bio) }
+    }
+
+    @Test
     fun wipeZeroesAllKeys() {
         val keys = hierarchy.createVault(pin()).keys
         keys.wipe()
