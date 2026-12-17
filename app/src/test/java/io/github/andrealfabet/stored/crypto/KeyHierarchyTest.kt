@@ -1,0 +1,120 @@
+package io.github.andrealfabet.stored.crypto
+
+import io.github.andrealfabet.stored.data.KeyBlob
+import io.github.andrealfabet.stored.data.KeyBlobStore
+import io.github.andrealfabet.stored.data.PinBlob
+import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
+import org.junit.Assert.assertTrue
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import java.io.File
+
+class KeyHierarchyTest {
+    @get:Rule
+    val tmp = TemporaryFolder()
+
+    private val keystore = FakeKeystoreKeys()
+    private val cheap = Argon2Params(memoryKiB = 256, iterations = 1)
+    private val hierarchy = KeyHierarchy(keystore, calibrate = { cheap })
+
+    private fun pin(text: String = "482913") = text.toCharArray()
+
+    @Test
+    fun correctPinOpensSameVaultKey() {
+        val created = hierarchy.createVault(pin())
+        val opened = hierarchy.unlockWithPin(pin(), created.pin)
+        assertArrayEquals(created.keys.vk, opened.vk)
+        assertArrayEquals(created.keys.dbKey, opened.dbKey)
+        assertArrayEquals(created.keys.fieldKey, opened.fieldKey)
+        assertEquals(32, opened.dbKey.size)
+        assertFalse(opened.dbKey.contentEquals(opened.fieldKey))
+        assertTrue("Keystore layer must be used", keystore.pinOperations >= 2)
+    }
+
+    @Test
+    fun wrongPinFailsAtInnerTag() {
+        val created = hierarchy.createVault(pin())
+        assertThrows(WrongPinException::class.java) { hierarchy.unlockWithPin(pin("482914"), created.pin) }
+        assertThrows(WrongPinException::class.java) { hierarchy.unlockWithPin(pin("1234567890123456"), created.pin) }
+    }
+
+    @Test
+    fun damagedOuterLayerIsNotAWrongPin() {
+        val created = hierarchy.createVault(pin())
+        val ct =
+            created.pin.outer.ciphertext
+                .copyOf()
+                .also { it[5] = (it[5].toInt() xor 1).toByte() }
+        val damaged = PinBlob(created.pin.params, created.pin.salt, SealedBox(created.pin.outer.nonce, ct))
+        assertThrows(AuthenticationFailedException::class.java) { hierarchy.unlockWithPin(pin(), damaged) }
+    }
+
+    @Test
+    fun blobNeedsThisDevicesKeystore() {
+        val created = hierarchy.createVault(pin())
+        val otherDevice = KeyHierarchy(FakeKeystoreKeys(), calibrate = { cheap })
+        assertThrows(KeyUnavailableException::class.java) { otherDevice.unlockWithPin(pin(), created.pin) }
+    }
+
+    @Test
+    fun vaultKeyIsNeverWrittenInTheClear() {
+        val created = hierarchy.createVault(pin())
+        val dir = File(tmp.root, "vault")
+        KeyBlobStore(dir).write(KeyBlob(setupComplete = true, pin = created.pin))
+        val onDisk = File(dir, "keys.json").readBytes()
+        val text = onDisk.decodeToString()
+        for (secret in listOf(created.keys.vk, created.keys.dbKey, created.keys.fieldKey)) {
+            assertFalse(containsBytes(onDisk, secret))
+            assertFalse(
+                text.contains(
+                    java.util.Base64
+                        .getEncoder()
+                        .encodeToString(secret),
+                ),
+            )
+        }
+        // The stored blob is only the Keystore seal; its plaintext is never the VK itself.
+        assertFalse(containsBytes(created.pin.outer.ciphertext, created.keys.vk))
+    }
+
+    @Test
+    fun pinBuffersAreWiped() {
+        val createPin = pin()
+        val created = hierarchy.createVault(createPin)
+        assertTrue(createPin.all { it == '\u0000' })
+
+        val unlockPin = pin()
+        hierarchy.unlockWithPin(unlockPin, created.pin)
+        assertTrue(unlockPin.all { it == '\u0000' })
+
+        val wrongPin = pin("000000")
+        assertThrows(WrongPinException::class.java) { hierarchy.unlockWithPin(wrongPin, created.pin) }
+        assertTrue(wrongPin.all { it == '\u0000' })
+    }
+
+    @Test
+    fun blobCarriesCalibratedParamsAndFreshSalt() {
+        val a = hierarchy.createVault(pin())
+        val b = hierarchy.createVault(pin())
+        assertEquals(cheap, a.pin.params)
+        assertEquals(16, a.pin.salt.size)
+        assertFalse(a.pin.salt.contentEquals(b.pin.salt))
+        assertFalse(a.keys.vk.contentEquals(b.keys.vk))
+    }
+
+    @Test
+    fun wipeZeroesAllKeys() {
+        val keys = hierarchy.createVault(pin()).keys
+        keys.wipe()
+        for (k in listOf(keys.vk, keys.dbKey, keys.fieldKey)) assertTrue(k.all { it == 0.toByte() })
+    }
+
+    private fun containsBytes(
+        haystack: ByteArray,
+        needle: ByteArray,
+    ): Boolean = (0..haystack.size - needle.size).any { i -> needle.indices.all { haystack[i + it] == needle[it] } }
+}
