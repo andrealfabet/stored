@@ -185,13 +185,17 @@ dependencies {
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.kotlinx.serialization.json)
     implementation(libs.room.runtime)
+    implementation(libs.sqlcipher.android)
+    implementation(libs.androidx.sqlite)
     ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
     androidTestImplementation(libs.junit)
     androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.core)
     androidTestImplementation(libs.androidx.test.ext.junit)
+    androidTestImplementation(libs.kotlinx.coroutines.test)
 }
 
 /** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */
