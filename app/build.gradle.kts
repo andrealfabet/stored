@@ -4,6 +4,7 @@ plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
     alias(libs.plugins.kotlin.serialization)
+    alias(libs.plugins.ksp)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
@@ -45,6 +46,8 @@ android {
     sourceSets {
         getByName("test").kotlin.srcDir("src/sharedTest/java")
         getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
+        // Exported Room schemas, read by MigrationTestHelper.
+        getByName("androidTest").assets.srcDir("$projectDir/schemas")
     }
 
     lint {
@@ -54,6 +57,12 @@ android {
         // New library versions are chosen deliberately (see design.md section 11), not by lint.
         disable += setOf("GradleDependency", "NewerVersionAvailable", "AndroidGradlePluginVersion", "OldTargetApi")
     }
+}
+
+ksp {
+    // REQ-5.8: exported schemas are committed; every change needs an explicit migration.
+    arg("room.schemaLocation", "$projectDir/schemas")
+    arg("room.generateKotlin", "true")
 }
 
 ktlint {
@@ -175,6 +184,8 @@ dependencies {
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.bouncycastle.bcprov)
     implementation(libs.kotlinx.serialization.json)
+    implementation(libs.room.runtime)
+    ksp(libs.room.compiler)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
