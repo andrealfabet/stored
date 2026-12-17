@@ -16,29 +16,29 @@ Legenda: `[ ]` belum, `[x]` selesai.
 
 Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah disetujui pengguna.
 
-- [ ] **5.1 Kerangka proyek.** Proyek Android satu modul `:app`, Gradle Kotlin DSL, `gradle/libs.versions.toml` dengan versi dari design.md bagian 11 (dicek ulang saat itu), paket `crypto/ data/ domain/ security/ ui/`, `minSdk 29`, `compileSdk`/`targetSdk` dikonfirmasi di SDK Manager. Test: `./gradlew assembleDebug` dan satu unit test kosong lulus. _REQ-NF.4_
-- [ ] **5.2 Uji build lokal Windows.** Jalankan build di laptop; jika `aapt2.exe` dari cache diblokir, pakai `android.aapt2FromMavenOverride` ke SDK build-tools. Catat hasilnya di README. Test: APK debug terbentuk secara lokal. _ADR-10_
-- [ ] **5.3 Lint.** ktlint (plugin 15.0.1, ktlint 2.0.0), detekt 1.23.8 dengan `ForbiddenImport` untuk Dialog/AlertDialog/Popup/ModalBottomSheet di luar `designsystem/secure` dan `ForbiddenMethodCall` untuk `fallbackToDestructiveMigration` dan `android.util.Log` di luar util debug, Android Lint dengan `warningsAsErrors`. Test: file contoh yang melanggar gagal di lint. _REQ-NF.4, ADR-5_
-- [ ] **5.4 Manifest aman.** Tanpa `INTERNET`, `allowBackup=false`, `dataExtractionRules` + `fullBackupContent` mengecualikan semua, hanya launcher yang `exported`. Task Gradle `verifyMergedManifest` yang gagal bila aturan dilanggar. Test: task lulus; menambah permission INTERNET membuat task gagal. _REQ-8.1, REQ-8.2, REQ-8.3_
-- [ ] **5.5 Release build.** R8 full mode, `-assumenosideeffects` untuk `android.util.Log`, task CI yang memeriksa dex release tidak memanggil `Log`. Test: task cek dex lulus. _REQ-8.4, REQ-8.5_
-- [ ] **5.6 Ikon.** Salin `design/icon/android/res` ke `app/src/main/res`, hapus ikon template. Test: `processDebugResources` lulus; ikon tampil di emulator. _REQ-8.6_
-- [ ] **5.7 CI GitHub Actions.** Setiap PR: build, unit test, ktlint, detekt, Android Lint, `verifyMergedManifest`. PR ke `release/*` dan `main`: ditambah instrumented test di emulator API 29 dan API terbaru. `workflow_dispatch` menghasilkan artefak APK debug. Test: workflow hijau di PR bootstrap. _REQ-NF.4, ADR-10_
+- [x] **5.1 Kerangka proyek.** Proyek Android satu modul `:app`, Gradle Kotlin DSL, `gradle/libs.versions.toml` dengan versi dari design.md bagian 11 (dicek ulang saat itu), paket `crypto/ data/ domain/ security/ ui/`, `minSdk 29`, `compileSdk`/`targetSdk` dikonfirmasi di SDK Manager. Test: `./gradlew assembleDebug` dan satu unit test kosong lulus. _REQ-NF.4_
+- [x] **5.2 Uji build lokal Windows.** Jalankan build di laptop; jika `aapt2.exe` dari cache diblokir, pakai `android.aapt2FromMavenOverride` ke SDK build-tools. Catat hasilnya di README. Test: APK debug terbentuk secara lokal. _ADR-10_
+- [x] **5.3 Lint.** ktlint (plugin 15.0.1, ktlint 2.0.0), detekt 1.23.8 dengan `ForbiddenImport` untuk Dialog/AlertDialog/Popup/ModalBottomSheet di luar `designsystem/secure` dan `ForbiddenMethodCall` untuk `fallbackToDestructiveMigration` dan `android.util.Log` di luar util debug, Android Lint dengan `warningsAsErrors`. Test: file contoh yang melanggar gagal di lint. _REQ-NF.4, ADR-5_
+- [x] **5.4 Manifest aman.** Tanpa `INTERNET`, `allowBackup=false`, `dataExtractionRules` + `fullBackupContent` mengecualikan semua, hanya launcher yang `exported`. Task Gradle `verifyMergedManifest` yang gagal bila aturan dilanggar. Test: task lulus; menambah permission INTERNET membuat task gagal. _REQ-8.1, REQ-8.2, REQ-8.3_
+- [x] **5.5 Release build.** R8 full mode, `-assumenosideeffects` untuk `android.util.Log`, task CI yang memeriksa dex release tidak memanggil `Log`. Test: task cek dex lulus. _REQ-8.4, REQ-8.5_
+- [x] **5.6 Ikon.** Salin `design/icon/android/res` ke `app/src/main/res`, hapus ikon template. Test: `processDebugResources` lulus; ikon tampil di emulator. _REQ-8.6_
+- [x] **5.7 CI GitHub Actions.** Setiap PR: build, unit test, ktlint, detekt, Android Lint, `verifyMergedManifest`. PR ke `release/*` dan `main`: ditambah instrumented test di emulator API 29 dan API terbaru. `workflow_dispatch` menghasilkan artefak APK debug. Test: workflow hijau di PR bootstrap. _REQ-NF.4, ADR-10_
 
 ## STR-6 Primitif kripto · `feature/STR-6-crypto-primitives`
 
-- [ ] **6.1 `AesGcm`.** AES-256-GCM, nonce 96-bit acak, AAD. Test: round trip; ciphertext, nonce, tag, atau AAD diubah 1 byte ditolak. _REQ-5.9, REQ-NF.5_
-- [ ] **6.2 `Hkdf`.** HKDF-SHA256 dengan HMAC javax. Test: vektor RFC 5869 kasus 1-3; label "stored/db/v1" dan "stored/field/v1" menghasilkan kunci berbeda. _REQ-5.6, REQ-NF.5_
-- [ ] **6.3 `Argon2idKdf`.** Bungkus `Argon2BytesGenerator` Bouncy Castle, input PIN sebagai `CharArray`/`ByteArray` yang di-wipe. Test: vektor RFC 9106 Argon2id; buffer input berisi nol setelah dipakai. _REQ-5.5_
-- [ ] **6.4 `Argon2Calibrator`.** Aturan ADR-1 (m 64 MiB, t naik sampai 300-500 ms, fallback 32 MiB) dengan jam yang bisa disuntik. Test: dengan jam palsu, parameter yang dipilih sesuai untuk perangkat cepat, sedang, dan lambat. _REQ-5.5_
+- [x] **6.1 `AesGcm`.** AES-256-GCM, nonce 96-bit acak, AAD. Test: round trip; ciphertext, nonce, tag, atau AAD diubah 1 byte ditolak. _REQ-5.9, REQ-NF.5_
+- [x] **6.2 `Hkdf`.** HKDF-SHA256 dengan HMAC javax. Test: vektor RFC 5869 kasus 1-3; label "stored/db/v1" dan "stored/field/v1" menghasilkan kunci berbeda. _REQ-5.6, REQ-NF.5_
+- [x] **6.3 `Argon2idKdf`.** Bungkus `Argon2BytesGenerator` Bouncy Castle, input PIN sebagai `CharArray`/`ByteArray` yang di-wipe. Test: vektor RFC 9106 Argon2id; buffer input berisi nol setelah dipakai. _REQ-5.5_
+- [x] **6.4 `Argon2Calibrator`.** Aturan ADR-1 (m 64 MiB, t naik sampai 300-500 ms, fallback 32 MiB) dengan jam yang bisa disuntik. Test: dengan jam palsu, parameter yang dipilih sesuai untuk perangkat cepat, sedang, dan lambat. _REQ-5.5_
 
 ## STR-7 Hierarki kunci · `feature/STR-7-key-hierarchy`
 
-- [ ] **7.1 `KeystoreKeys` + `FakeKeystoreKeys`.** Interface wrap/unwrap untuk kunci PIN dan biometrik; implementasi palsu untuk test JVM. Test: kontrak interface dipakai bersama oleh fake. _REQ-5.2_
-- [ ] **7.2 `AndroidKeystoreKeys`.** Kunci `stored.pin.wrap` (tanpa user auth) dan `stored.bio.wrap` (cabang API 29/30+ sesuai ADR-2, `setInvalidatedByBiometricEnrollment(true)`), StrongBox dengan fallback TEE, hapus semua kunci. Test instrumented: wrap/unwrap kunci PIN; fallback ketika StrongBox tidak ada; `deleteAll` menghapus alias. _REQ-5.2, REQ-5.3, REQ-5.4_
-- [ ] **7.3 `KeyBlobStore`.** Format `keys.json` v1 di `noBackupFilesDir/vault`, tulis lewat `AtomicFile`, `setupComplete`, `wipe()`. Test: round trip; file rusak terbaca sebagai error, bukan crash; tidak ada field metadata vault. _REQ-1.8, REQ-5.1_
-- [ ] **7.4 `KeyHierarchy` jalur PIN.** Buat VK, bungkus dua lapis dengan AAD "stored/pin/v1", buka bungkus, turunkan dbKey/fieldKey. Test (fake keystore): PIN benar membuka; PIN salah gagal di tag GCM; VK tidak pernah ditulis polos. _REQ-1.6, REQ-3.10, REQ-5.1, REQ-5.2, REQ-5.6_
-- [ ] **7.5 Ganti PIN.** Bungkus ulang dengan salt dan kalibrasi baru. Test: dbKey sama sebelum dan sesudah; PIN lama tidak lagi membuka; PIN baru membuka. _REQ-9.2_
-- [ ] **7.6 Jalur biometrik.** Bungkus VK dengan Cipher terautentikasi, AAD "stored/bio/v1", hapus jalur biometrik. Test (fake): round trip; blob bio tidak bisa dibuka lewat jalur PIN dan sebaliknya. _REQ-2.3, REQ-4.3, REQ-9.1_
+- [x] **7.1 `KeystoreKeys` + `FakeKeystoreKeys`.** Interface wrap/unwrap untuk kunci PIN dan biometrik; implementasi palsu untuk test JVM. Test: kontrak interface dipakai bersama oleh fake. _REQ-5.2_
+- [x] **7.2 `AndroidKeystoreKeys`.** Kunci `stored.pin.wrap` (tanpa user auth) dan `stored.bio.wrap` (cabang API 29/30+ sesuai ADR-2, `setInvalidatedByBiometricEnrollment(true)`), StrongBox dengan fallback TEE, hapus semua kunci. Test instrumented: wrap/unwrap kunci PIN; fallback ketika StrongBox tidak ada; `deleteAll` menghapus alias. _REQ-5.2, REQ-5.3, REQ-5.4_
+- [x] **7.3 `KeyBlobStore`.** Format `keys.json` v1 di `noBackupFilesDir/vault`, tulis atomik (pola `AtomicFile`), `setupComplete`, `wipe()`. Test: round trip; file rusak terbaca sebagai error, bukan crash; tidak ada field metadata vault. _REQ-1.8, REQ-5.1_
+- [x] **7.4 `KeyHierarchy` jalur PIN.** Buat VK, bungkus dua lapis dengan AAD "stored/pin/v1", buka bungkus, turunkan dbKey/fieldKey. Test (fake keystore): PIN benar membuka; PIN salah gagal di tag GCM; VK tidak pernah ditulis polos. _REQ-1.6, REQ-3.10, REQ-5.1, REQ-5.2, REQ-5.6_
+- [x] **7.5 Ganti PIN.** Bungkus ulang dengan salt dan kalibrasi baru. Test: dbKey sama sebelum dan sesudah; PIN lama tidak lagi membuka; PIN baru membuka. _REQ-9.2_
+- [x] **7.6 Jalur biometrik.** Bungkus VK dengan Cipher terautentikasi, AAD "stored/bio/v1", hapus jalur biometrik. Test (fake): round trip; blob bio tidak bisa dibuka lewat jalur PIN dan sebaliknya. _REQ-2.3, REQ-4.3, REQ-9.1_
 
 ## STR-8 Database terenkripsi · `feature/STR-8-sqlcipher-db`
 

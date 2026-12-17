@@ -3,6 +3,7 @@ import java.util.zip.ZipFile
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
+    alias(libs.plugins.kotlin.serialization)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
 }
@@ -40,6 +41,12 @@ android {
         compose = true
     }
 
+    // Fakes and interface contracts shared by JVM and instrumented tests.
+    sourceSets {
+        getByName("test").kotlin.srcDir("src/sharedTest/java")
+        getByName("androidTest").kotlin.srcDir("src/sharedTest/java")
+    }
+
     lint {
         warningsAsErrors = true
         abortOnError = true
@@ -57,7 +64,7 @@ ktlint {
 detekt {
     buildUponDefaultConfig = true
     config.setFrom(rootProject.file("config/detekt/detekt.yml"))
-    source.setFrom("src/main/java", "src/test/java", "src/androidTest/java")
+    source.setFrom("src/main/java", "src/test/java", "src/sharedTest/java", "src/androidTest/java")
 }
 
 // Bans that detekt cannot express without type resolution.
@@ -167,9 +174,13 @@ dependencies {
     implementation(libs.compose.material3)
     implementation(libs.compose.ui.tooling.preview)
     implementation(libs.bouncycastle.bcprov)
+    implementation(libs.kotlinx.serialization.json)
     debugImplementation(libs.compose.ui.tooling)
 
     testImplementation(libs.junit)
+    androidTestImplementation(libs.junit)
+    androidTestImplementation(libs.androidx.test.runner)
+    androidTestImplementation(libs.androidx.test.ext.junit)
 }
 
 /** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */

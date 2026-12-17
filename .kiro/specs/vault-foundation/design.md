@@ -60,7 +60,7 @@ flowchart TB
 | `Argon2idKdf`, `Argon2Calibrator` | Argon2id dari Bouncy Castle; kalibrasi parameter saat setup. | REQ-5.5 |
 | `Hkdf`, `AesGcm` | HKDF-SHA256 (RFC 5869) dan AES-256-GCM dengan nonce 96-bit acak. | REQ-5.6, REQ-5.9 |
 | `KeystoreKeys` | Kunci wrap PIN dan kunci biometrik di AndroidKeyStore, StrongBox bila ada. Diabstraksikan agar `crypto/` bisa diuji di JVM. | REQ-5.2 sampai REQ-5.4 |
-| `KeyBlobStore` | Menyimpan blob kunci dan parameter KDF, tulis atomik (`AtomicFile`), penanda setup selesai. | REQ-1.8, REQ-5.1 |
+| `KeyBlobStore` | Menyimpan blob kunci dan parameter KDF, tulis atomik (file `.new` + fsync + rename atomik, pola yang sama dengan `AtomicFile`), penanda setup selesai. | REQ-1.8, REQ-5.1 |
 | `StoredDatabase` | Room di atas SQLCipher; dibuka dengan dbKey, ditutup saat kunci. | REQ-5.7, REQ-5.8 |
 | `SessionManager` | Satu-satunya pemilik VK di memori; `unlockWithPin`, `unlockWithBiometric`, `lock`; menerbitkan `SessionState`. | REQ-3.3, REQ-6.1, REQ-6.4 sampai REQ-6.6 |
 | `AttemptLimiter` | Hitungan gagal persisten, jeda bertingkat dengan jam monotonic, pemicu hapus vault. | REQ-3.4 sampai REQ-3.9, REQ-3.11, REQ-9.6 |
@@ -89,19 +89,19 @@ flowchart LR
 
 ### Format `keys.json` (versi 1)
 
-Disimpan di `noBackupFilesDir/vault/keys.json`, ditulis lewat `AtomicFile`.
+Disimpan di `noBackupFilesDir/vault/keys.json`. Ditulis atomik: isi baru ke `keys.json.new`, fsync, lalu rename atomik menimpa `keys.json` (pola `AtomicFile`, ditulis dengan java.nio agar bisa diuji di JVM).
 
 ```json
 {
   "v": 1,
   "setupComplete": true,
   "pin": { "kdf": "argon2id", "m": 65536, "t": 3, "p": 1, "salt": "<b64 16 byte>",
-           "innerNonce": "<b64 12>", "inner": "<b64>", "outerIv": "<b64 12>", "outer": "<b64>" },
+           "outerIv": "<b64 12>", "outer": "<b64>" },
   "bio": { "iv": "<b64 12>", "ct": "<b64>" }
 }
 ```
 
-`bio` tidak ada jika sidik jari tidak aktif. Tidak ada metadata vault (jumlah entri, title) di file ini.
+`outer` adalah segel kunci Keystore `stored.pin.wrap` atas `innerNonce || inner`, dengan `inner` = VK disegel pinKey. Lapisan dalam tidak pernah ditulis sendiri ke disk, sehingga brute force PIN tetap butuh Keystore perangkat (STR-7, koreksi dari draf yang sempat mencantumkan `innerNonce`/`inner` sebagai field terpisah). `bio` tidak ada jika sidik jari tidak aktif. Tidak ada metadata vault (jumlah entri, title) di file ini.
 
 ## 4. Alur utama
 
