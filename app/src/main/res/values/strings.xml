@@ -1,3 +1,12 @@
 <resources>
     <string name="app_name">Stored</string>
+
+    <!-- PIN keypad and dots (REQ-10.3): digits are announced by count, never by value. -->
+    <plurals name="pin_dots_entered">
+        <item quantity="one">%d digit dimasukkan</item>
+        <item quantity="other">%d digit dimasukkan</item>
+    </plurals>
+    <string name="pin_dots_empty">Belum ada digit</string>
+    <string name="pin_key_biometric">Buka dengan sidik jari</string>
+    <string name="pin_key_delete">Hapus digit</string>
 </resources>

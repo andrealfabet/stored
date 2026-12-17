@@ -23,6 +23,9 @@ style:
       - '**/androidTest/**'
       - '**/sharedTest/**'
       - '**/ui/designsystem/**'
+  UnusedPrivateMember:
+    ignoreAnnotated:
+      - 'Preview'
 naming:
   FunctionNaming:
     ignoreAnnotated:
