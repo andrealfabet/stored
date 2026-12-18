@@ -26,7 +26,7 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - name: Check (ktlint, detekt, Android Lint, unit tests, merged manifest, forbidden patterns)
-        run: ./gradlew check assembleDebug --stacktrace
+        run: ./gradlew check assembleDebug --stacktrace --info
       - name: Release build has no Log calls
         run: ./gradlew verifyReleaseNoLog --stacktrace
       - name: Upload debug APK
