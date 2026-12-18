@@ -263,7 +263,13 @@ fun StoredSnackbar(
     }
 }
 
-enum class NoteTone { Warning, Danger }
+enum class NoteTone {
+    Warning,
+    Danger,
+
+    /** Neutral information, e.g. the fingerprint note in ui-02. */
+    Info,
+}
 
 /** Tinted note with a warning icon, e.g. "Password backup tidak bisa dipulihkan." */
 @Composable
@@ -271,9 +277,15 @@ fun WarningNote(
     text: String,
     modifier: Modifier = Modifier,
     tone: NoteTone = NoteTone.Warning,
+    icon: ImageVector = StoredIcons.Warning,
 ) {
     val c = StoredTheme.colors
-    val (background, iconTint) = if (tone == NoteTone.Warning) c.amberTint to c.amberInk else c.dangerTint to c.danger
+    val (background, iconTint) =
+        when (tone) {
+            NoteTone.Warning -> c.amberTint to c.amberInk
+            NoteTone.Danger -> c.dangerTint to c.danger
+            NoteTone.Info -> c.field to c.ink2
+        }
     Row(
         modifier =
             modifier
@@ -283,7 +295,7 @@ fun WarningNote(
         horizontalArrangement = Arrangement.spacedBy(StoredSpacing.s),
     ) {
         Icon(
-            StoredIcons.Warning,
+            icon,
             contentDescription = null,
             tint = iconTint,
             modifier = Modifier.padding(top = 1.dp).size(20.dp),

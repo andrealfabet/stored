@@ -1,26 +1,45 @@
 package io.github.andrealfabet.stored
 
 import android.os.Bundle
-import androidx.activity.ComponentActivity
+import android.view.WindowManager
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.Text
-import androidx.compose.ui.Alignment
-import androidx.compose.ui.Modifier
+import androidx.activity.enableEdgeToEdge
+import androidx.compose.runtime.getValue
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import dagger.hilt.android.AndroidEntryPoint
+import io.github.andrealfabet.stored.security.BiometricGate
+import io.github.andrealfabet.stored.security.SessionManager
+import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.VaultNavHost
+import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.lock.LockedPlaceholder
+import io.github.andrealfabet.stored.ui.onboarding.OnboardingFlow
+import javax.inject.Inject
 
 /**
- * Bootstrap placeholder. Task 11.1 turns this into a FragmentActivity with FLAG_SECURE and StoredRoot.
+ * The only Activity. A FragmentActivity because BiometricPrompt needs one (ADR-9). FLAG_SECURE is set
+ * before any content exists, so no frame is ever capturable (REQ-7.1).
  */
-class MainActivity : ComponentActivity() {
+@AndroidEntryPoint
+class MainActivity : FragmentActivity() {
+    @Inject lateinit var session: SessionManager
+
+    @Inject lateinit var biometricGate: BiometricGate
+
     override fun onCreate(savedInstanceState: Bundle?) {
+        window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
+        enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         setContent {
-            MaterialTheme {
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Text("Stored")
-                }
+            val state by session.state.collectAsStateWithLifecycle()
+            StoredTheme {
+                StoredRoot(
+                    state = state,
+                    onboarding = { onFinished -> OnboardingFlow(session, biometricGate, onFinished) },
+                    locked = { LockedPlaceholder() },
+                    unlocked = { VaultNavHost() },
+                )
             }
         }
     }

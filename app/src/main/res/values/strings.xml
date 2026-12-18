@@ -9,4 +9,36 @@
     <string name="pin_dots_empty">Belum ada digit</string>
     <string name="pin_key_biometric">Buka dengan sidik jari</string>
     <string name="pin_key_delete">Hapus digit</string>
+
+    <!-- Onboarding step 1 (ui-01, REQ-1). -->
+    <string name="onboarding_step_1">Langkah 1 dari 2</string>
+    <string name="onboarding_step_2">Langkah 2 dari 2</string>
+    <string name="create_pin_title">Buat PIN</string>
+    <string name="confirm_pin_title">Ulangi PIN</string>
+    <string name="create_pin_body">Minimal 6 digit. PIN membuka Stored di perangkat ini dan tidak bisa dipulihkan jika lupa.</string>
+    <string name="confirm_pin_body">Ketik PIN yang sama sekali lagi.</string>
+    <string name="create_pin_hint">Boleh lebih dari 6 digit</string>
+    <string name="create_pin_max">Maksimal 16 digit</string>
+    <string name="pin_mismatch">PIN tidak sama, coba lagi</string>
+    <string name="action_continue">Lanjut</string>
+    <string name="creating_vault">Membuat vault…</string>
+    <string name="create_vault_failed">Vault gagal dibuat. Coba lagi.</string>
+
+    <!-- Onboarding step 2 (ui-02, REQ-2). -->
+    <string name="biometric_offer_title">Buka dengan sidik jari?</string>
+    <string name="biometric_offer_body">Lebih cepat daripada mengetik PIN. PIN tetap menjadi cadangan.</string>
+    <string name="biometric_offer_note">Jika sidik jari baru didaftarkan di perangkat ini, Stored meminta PIN lagi sebelum sidik jari bisa dipakai.</string>
+    <string name="biometric_enable">Aktifkan sidik jari</string>
+    <string name="action_later">Nanti saja</string>
+    <string name="biometric_prompt_enable_title">Aktifkan sidik jari</string>
+    <string name="action_cancel">Batal</string>
+
+    <!-- Lock screen (ui-03); the rest comes with task 12.1. -->
+    <string name="locked_title">Stored terkunci</string>
+
+    <!-- Empty vault (ui-05, REQ-10.2). -->
+    <string name="vault_empty_title">Vault masih kosong</string>
+    <string name="vault_empty_body">Tambahkan entri pertama. Setelah itu, ketuk entri untuk menyalin password, ketuk dua kali untuk melihatnya, geser ke kiri untuk mengedit, dan geser ke kanan untuk menghapus.</string>
+    <string name="vault_add_entry">Tambah entri</string>
+    <string name="settings">Pengaturan</string>
 </resources>
