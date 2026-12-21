@@ -103,4 +103,12 @@
     <string name="editor_copy_url">Salin URL</string>
     <string name="editor_history_note">Password lama tetap tersimpan di riwayat.</string>
     <string name="editor_version_line">Versi %1$d · diubah %2$s</string>
+    <string name="editor_discard_title">Buang perubahan?</string>
+    <string name="editor_discard_body">Perubahan yang belum disimpan akan hilang.</string>
+    <string name="editor_discard_action">Buang</string>
+    <string name="editor_delete">Hapus entri</string>
+    <string name="editor_delete_title">Hapus %1$s?</string>
+    <string name="editor_delete_body">Entri ini dan riwayat versinya dihapus. Kamu bisa mengurungkannya sesaat dari daftar.</string>
+    <string name="editor_delete_action">Hapus</string>
+    <string name="editor_delete_failed">Entri belum terhapus. Coba lagi.</string>
 </resources>

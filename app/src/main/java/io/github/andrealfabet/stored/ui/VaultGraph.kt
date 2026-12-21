@@ -3,6 +3,7 @@ package io.github.andrealfabet.stored.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavController
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -13,6 +14,7 @@ import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
+import io.github.andrealfabet.stored.ui.editor.EditorExit
 import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
@@ -52,15 +54,16 @@ fun VaultNavHost(
         }
         composable(VaultRoutes.EDITOR_NEW) {
             val vm = viewModel { EntryEditorViewModel(entryId = null, versions = entries::value, clipboard) }
-            EntryEditorScreen(vm, onClose = { nav.popBackStack(VaultRoutes.EDITOR_NEW, inclusive = true) })
+            EntryEditorScreen(vm, onExit = { nav.leaveEditor(VaultRoutes.EDITOR_NEW, it) })
         }
         composable(
             VaultRoutes.EDITOR_EDIT,
             arguments = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType }),
         ) { entry ->
             val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
-            val vm = viewModel { EntryEditorViewModel(entryId = id, versions = entries::value, clipboard) }
-            EntryEditorScreen(vm, onClose = { nav.popBackStack(VaultRoutes.EDITOR_EDIT, inclusive = true) })
+            val delete: suspend (String) -> Unit = { entries.value.softDelete(listOf(it)) }
+            val vm = viewModel { EntryEditorViewModel(id, entries::value, clipboard, delete) }
+            EntryEditorScreen(vm, onExit = { nav.leaveEditor(VaultRoutes.EDITOR_EDIT, it) })
         }
         composable(VaultRoutes.SETTINGS) {
             SecuritySettingsRoute(
@@ -75,4 +78,16 @@ fun VaultNavHost(
             ChangePinRoute(session, onBack = { nav.popBackStack() }, onFinished = { nav.popBackStack() })
         }
     }
+}
+
+/** Key under which the list's back stack entry receives the id of an entry deleted from the form (task 21.5). */
+const val DELETED_ENTRY_KEY = "deleted_entry_id"
+
+/** Pops the form at [route]; a delete is handed to the screen below so it can offer Urungkan. */
+private fun NavController.leaveEditor(
+    route: String,
+    exit: EditorExit,
+) {
+    if (exit is EditorExit.Deleted) previousBackStackEntry?.savedStateHandle?.set(DELETED_ENTRY_KEY, exit.entryId)
+    popBackStack(route, inclusive = true)
 }

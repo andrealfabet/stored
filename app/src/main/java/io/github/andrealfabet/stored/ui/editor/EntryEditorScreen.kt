@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.ui.editor
 
+import androidx.activity.compose.BackHandler
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -34,7 +35,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.ButtonVariant
 import io.github.andrealfabet.stored.ui.designsystem.NoteTone
+import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredFormTextField
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
@@ -42,21 +45,27 @@ import io.github.andrealfabet.stored.ui.designsystem.StoredSecureTextField
 import io.github.andrealfabet.stored.ui.designsystem.StoredSpacing
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.designsystem.WarningNote
+import io.github.andrealfabet.stored.ui.designsystem.secure.SecureAlertDialog
 
 /** Test tag of the "Simpan" button in the top bar. */
 const val EDITOR_SAVE_TAG = "editor_save"
 
+/** Test tag of the confirm button in the form's dialogs. */
+const val EDITOR_CONFIRM_TAG = "editor_confirm"
+
 /**
  * ui-09: "Tambah entri" and "Edit entri" (REQ-13.1 to REQ-13.3, REQ-13.6 to REQ-13.11). A new entry has no
  * version row, no copy buttons and no "Hapus entri".
- * [onClose] leaves the form after a save or on Kembali.
+ * [onExit] leaves the form once [EntryEditorViewModel.exit] is set: after a save, Kembali, or a delete.
  */
 @Composable
 fun EntryEditorScreen(
     vm: EntryEditorViewModel,
-    onClose: () -> Unit,
+    onExit: (EditorExit) -> Unit,
 ) {
-    LaunchedEffect(vm.closed) { if (vm.closed) onClose() }
+    LaunchedEffect(vm.exit) { vm.exit?.let(onExit) }
+    BackHandler(onBack = vm::onBack)
+    EditorDialogs(vm)
     val c = StoredTheme.colors
     Column(
         Modifier
@@ -68,7 +77,7 @@ fun EntryEditorScreen(
         EditorTopBar(
             title = stringResource(if (vm.isNew) R.string.editor_title_new else R.string.editor_title_edit),
             canSave = vm.canSave,
-            onBack = onClose,
+            onBack = vm::onBack,
             onSave = vm::onSave,
         )
         Column(
@@ -82,8 +91,87 @@ fun EntryEditorScreen(
             if (vm.loadFailed) WarningNote(stringResource(R.string.editor_load_failed), tone = NoteTone.Danger)
             if (vm.failed) WarningNote(stringResource(R.string.editor_save_failed), tone = NoteTone.Danger)
             vm.current?.let { VersionRow(it.versionNo, it.changedAt) }
+            if (vm.deleteFailed) WarningNote(stringResource(R.string.editor_delete_failed), tone = NoteTone.Danger)
+            if (vm.current != null) {
+                StoredButton(
+                    text = stringResource(R.string.editor_delete),
+                    onClick = vm::onDeleteClick,
+                    variant = ButtonVariant.DangerText,
+                    icon = StoredIcons.Trash,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
         }
     }
+}
+
+/**
+ * "Buang perubahan?" and the delete confirmation, both secure windows (REQ-7.2). The delete button drops touches
+ * that come through another app's overlay (REQ-7.3).
+ */
+@Composable
+private fun EditorDialogs(vm: EntryEditorViewModel) {
+    when (vm.dialog) {
+        EditorDialog.DiscardChanges -> {
+            ConfirmDialog(
+                title = stringResource(R.string.editor_discard_title),
+                body = stringResource(R.string.editor_discard_body),
+                action = stringResource(R.string.editor_discard_action),
+                onConfirm = vm::onDiscardConfirm,
+                onDismiss = vm::onDialogDismiss,
+            )
+        }
+
+        EditorDialog.ConfirmDelete -> {
+            ConfirmDialog(
+                title =
+                    stringResource(
+                        R.string.editor_delete_title,
+                        vm.current
+                            ?.fields
+                            ?.title
+                            .orEmpty(),
+                    ),
+                body = stringResource(R.string.editor_delete_body),
+                action = stringResource(R.string.editor_delete_action),
+                onConfirm = vm::onDeleteConfirm,
+                onDismiss = vm::onDialogDismiss,
+                filterObscuredTouches = true,
+            )
+        }
+
+        null -> {
+            Unit
+        }
+    }
+}
+
+@Composable
+private fun ConfirmDialog(
+    title: String,
+    body: String,
+    action: String,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+    filterObscuredTouches: Boolean = false,
+) {
+    SecureAlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(title, style = StoredTheme.typography.heading) },
+        text = { Text(body, style = StoredTheme.typography.body) },
+        confirmButton = {
+            StoredButton(
+                text = action,
+                onClick = onConfirm,
+                variant = ButtonVariant.Danger,
+                filterObscuredTouches = filterObscuredTouches,
+                modifier = Modifier.testTag(EDITOR_CONFIRM_TAG),
+            )
+        },
+        dismissButton = {
+            StoredButton(stringResource(R.string.action_cancel), onDismiss, variant = ButtonVariant.Text)
+        },
+    )
 }
 
 @Composable
@@ -95,14 +183,13 @@ private fun EditorFields(vm: EntryEditorViewModel) {
         stringResource(R.string.field_url),
         Modifier.fillMaxWidth(),
         keyboardType = KeyboardType.Uri,
-        trailing = if (editing) ({ CopyButton(R.string.editor_copy_url, vm.url, vm::onCopyUrl) }) else null,
+        trailing = if (editing) ({ CopyButton(R.string.editor_copy_url, vm.url, vm::onCopy) }) else null,
     )
     StoredFormTextField(
         vm.username,
         stringResource(R.string.field_username),
         Modifier.fillMaxWidth(),
-        trailing =
-            if (editing) ({ CopyButton(R.string.editor_copy_username, vm.username, vm::onCopyUsername) }) else null,
+        trailing = if (editing) ({ CopyButton(R.string.editor_copy_username, vm.username, vm::onCopy) }) else null,
     )
     StoredSecureTextField(
         vm.password,
@@ -117,9 +204,9 @@ private fun EditorFields(vm: EntryEditorViewModel) {
 private fun CopyButton(
     @StringRes label: Int,
     field: TextFieldState,
-    onCopy: () -> Unit,
+    onCopy: (TextFieldState) -> Unit,
 ) {
-    StoredIconButton(StoredIcons.Copy, stringResource(label), onCopy, enabled = field.text.isNotBlank())
+    StoredIconButton(StoredIcons.Copy, stringResource(label), { onCopy(field) }, enabled = field.text.isNotBlank())
 }
 
 /**

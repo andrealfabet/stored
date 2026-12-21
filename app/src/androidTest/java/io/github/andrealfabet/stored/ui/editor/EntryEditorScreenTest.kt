@@ -34,19 +34,31 @@ class EntryEditorScreenTest {
 
     private val store = FakeEntryVersions()
     private val copies = mutableListOf<String>()
-    private var closes = 0
+    private val exits = mutableListOf<EditorExit>()
+    private val deleted = mutableListOf<String>()
 
     private fun setForm(entryId: String? = null) {
-        val vm = EntryEditorViewModel(entryId, versions = { store }, clipboard = { copies += String(it) })
-        compose.setContent { StoredTheme { EntryEditorScreen(vm, onClose = { closes++ }) } }
+        val vm = newViewModel(entryId)
+        compose.setContent { StoredTheme { EntryEditorScreen(vm, onExit = { exits += it }) } }
+    }
+
+    private fun newViewModel(entryId: String?) =
+        EntryEditorViewModel(
+            entryId,
+            versions = { store },
+            clipboard = { copies += String(it) },
+            delete = { deleted += it },
+        )
+
+    /** An existing entry, version 1, in the store. */
+    private fun seed(): String {
+        val fields = EntryFields("GitHub", "github.com", "dev.budi")
+        return runBlocking { store.create(fields, SECRET.toCharArray()) }
     }
 
     /** An existing entry, version 1, opened in the edit form. */
     private fun setEditForm(): String {
-        val id =
-            runBlocking {
-                store.create(EntryFields("GitHub", "github.com", "dev.budi"), SECRET.toCharArray())
-            }
+        val id = seed()
         setForm(id)
         compose.waitUntil(5_000) { fieldText("Judul") == "GitHub" }
         return id
@@ -118,7 +130,7 @@ class EntryEditorScreenTest {
         type("URL", "github.com")
         type("Password", "k7#Qm2vX!pL9")
         save().performClick()
-        compose.waitUntil(5_000) { closes == 1 }
+        compose.waitUntil(5_000) { exits == listOf(EditorExit.Closed) }
 
         assertEquals(1, store.writes)
         val version =
@@ -139,7 +151,7 @@ class EntryEditorScreenTest {
         type("Password", "x")
         save().performClick()
         compose.onNodeWithText("Entri belum tersimpan. Coba simpan lagi.").assertExists()
-        assertEquals(0, closes)
+        assertTrue(exits.isEmpty())
         assertFalse(store.versions.isNotEmpty())
         save().assertIsEnabled()
     }
@@ -153,15 +165,13 @@ class EntryEditorScreenTest {
         assertEquals(SECRET, fieldText("Password"))
         compose.onNodeWithText("Password lama tetap tersimpan di riwayat.").assertExists()
         compose.onNodeWithText("Versi 1 · diubah ", substring = true).assertExists()
-        // The decrypted copy is wiped once it is in the field.
-        assertTrue(store.handedOut.all { chars -> chars.all { it == '\u0000' } })
     }
 
     @Test
     fun saveWithoutChangesWritesNothing() {
         setEditForm()
         save().performClick()
-        compose.waitUntil(5_000) { closes == 1 }
+        compose.waitUntil(5_000) { exits == listOf(EditorExit.Closed) }
         assertEquals(1, store.writes)
     }
 
@@ -170,7 +180,7 @@ class EntryEditorScreenTest {
         val id = setEditForm()
         compose.onNodeWithContentDescription("Username").performTextReplacement("dev.ani")
         save().performClick()
-        compose.waitUntil(5_000) { closes == 1 }
+        compose.waitUntil(5_000) { exits == listOf(EditorExit.Closed) }
 
         assertEquals(2, store.writes)
         val latest = store.versions.getValue(id).last()

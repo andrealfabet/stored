@@ -40,6 +40,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
+/** Variants without a background of their own. */
+private val TEXT_VARIANTS = setOf(ButtonVariant.Text, ButtonVariant.DangerText)
+
 /** Button styles on the Fondasi sheet. */
 enum class ButtonVariant {
     /** Amber: the main action of a screen. */
@@ -50,6 +53,9 @@ enum class ButtonVariant {
     Danger,
     Secondary,
     Text,
+
+    /** Danger-coloured text button, e.g. "Hapus entri" at the foot of a form. */
+    DangerText,
 }
 
 /**
@@ -71,11 +77,12 @@ fun StoredButton(
     val shape = StoredTheme.shapes.medium
     val (background, content) =
         when {
-            !enabled && variant == ButtonVariant.Text -> Color.Transparent to c.disabledInk
+            !enabled && variant in TEXT_VARIANTS -> Color.Transparent to c.disabledInk
             !enabled -> c.field to c.disabledInk
             variant == ButtonVariant.Primary -> c.amber to c.ink
             variant == ButtonVariant.Dark -> c.ink to c.surface
             variant == ButtonVariant.Danger -> c.danger to c.surface
+            variant == ButtonVariant.DangerText -> Color.Transparent to c.danger
             else -> Color.Transparent to c.ink
         }
     val border =
