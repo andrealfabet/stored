@@ -41,7 +41,10 @@
         <item quantity="one">PIN salah. %d percobaan lagi sebelum jeda.</item>
         <item quantity="other">PIN salah. %d percobaan lagi sebelum jeda.</item>
     </plurals>
-    <string name="lock_cooldown">Terlalu banyak percobaan. Coba lagi dalam %s</string>
+    <plurals name="lock_cooldown">
+        <item quantity="one">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+        <item quantity="other">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+    </plurals>
     <string name="lock_unavailable">Vault tidak bisa dibuka di perangkat ini.</string>
 
     <!-- Empty vault (ui-05, REQ-10.2). -->

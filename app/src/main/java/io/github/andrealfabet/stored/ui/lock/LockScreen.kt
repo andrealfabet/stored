@@ -13,7 +13,9 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -30,9 +32,11 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.PinDots
 import io.github.andrealfabet.stored.ui.designsystem.PinKeypad
+import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredMark
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import java.util.Locale
@@ -73,20 +77,52 @@ fun LockScreen(
             textAlign = TextAlign.Center,
             modifier = Modifier.fillMaxWidth().semantics { heading() },
         )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            stringResource(R.string.lock_body_pin),
-            style = t.body,
-            color = c.ink2,
-            textAlign = TextAlign.Center,
-            modifier = Modifier.fillMaxWidth(),
-        )
+        if (state.status == LockUiState.Status.Cooldown) {
+            Spacer(Modifier.height(16.dp))
+            CooldownPill(state)
+        } else {
+            Spacer(Modifier.height(8.dp))
+            Text(
+                stringResource(R.string.lock_body_pin),
+                style = t.body,
+                color = c.ink2,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
         Spacer(Modifier.height(36.dp))
         PinDots(state.digitCount, slots = state.pinLength)
         Spacer(Modifier.height(12.dp))
         StatusLine(state)
         Spacer(Modifier.weight(1f))
         PinKeypad(onDigit = onDigit, onDelete = onDelete, digitsEnabled = state.keypadEnabled)
+    }
+}
+
+/** ui-04: "PIN salah 5 kali. Coba lagi dalam 0:30", counting down (REQ-3.7). */
+@Composable
+private fun CooldownPill(state: LockUiState) {
+    val c = StoredTheme.colors
+    Row(
+        Modifier
+            .heightIn(min = 36.dp)
+            .background(c.dangerTint, RoundedCornerShape(18.dp))
+            .padding(horizontal = 14.dp, vertical = 6.dp)
+            .testTag("lock_cooldown"),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(StoredIcons.Clock, contentDescription = null, tint = c.danger, modifier = Modifier.size(18.dp))
+        Text(
+            pluralStringResource(
+                R.plurals.lock_cooldown,
+                state.failedAttempts,
+                state.failedAttempts,
+                formatMinutesSeconds(state.cooldownRemainingMillis),
+            ),
+            style = StoredTheme.typography.bodyStrong.copy(fontSize = 14.sp, lineHeight = 20.sp),
+            color = c.danger,
+        )
     }
 }
 
@@ -123,15 +159,12 @@ private fun StatusLine(state: LockUiState) {
                     )
                 }
 
-                LockUiState.Status.Cooldown -> {
-                    stringResource(R.string.lock_cooldown, formatMinutesSeconds(state.cooldownRemainingMillis))
-                }
-
                 LockUiState.Status.Unavailable -> {
                     stringResource(R.string.lock_unavailable)
                 }
 
-                LockUiState.Status.Loading, LockUiState.Status.Idle -> {
+                // The cooldown is in the pill under the title (ui-04).
+                LockUiState.Status.Loading, LockUiState.Status.Idle, LockUiState.Status.Cooldown -> {
                     return@Box
                 }
             }

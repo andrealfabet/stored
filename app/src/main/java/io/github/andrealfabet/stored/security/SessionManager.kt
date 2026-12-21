@@ -39,6 +39,7 @@ sealed interface UnlockResult {
 
     data class Cooldown(
         val remainingMillis: Long,
+        val failedAttempts: Int,
     ) : UnlockResult
 
     /** Failure number ten with the wipe option on: the vault is gone, the state is [SessionState.NoVault]. */
@@ -148,7 +149,9 @@ class SessionManager(
     private suspend fun unlockWithPinLocked(pin: CharArray): UnlockResult {
         if (_state.value == SessionState.Unlocked) return UnlockResult.Success
         val status = limiter.status()
-        if (status is AttemptStatus.Cooldown) return UnlockResult.Cooldown(status.remainingMillis)
+        if (status is AttemptStatus.Cooldown) {
+            return UnlockResult.Cooldown(status.remainingMillis, status.failedAttempts)
+        }
         val blob = completeBlob() ?: return UnlockResult.Unavailable
         val startedAt = generationNow()
         val opened =
@@ -169,7 +172,7 @@ class SessionManager(
             }
 
             is FailureOutcome.Cooldown -> {
-                UnlockResult.Cooldown(outcome.remainingMillis)
+                UnlockResult.Cooldown(outcome.remainingMillis, outcome.failedAttempts)
             }
 
             FailureOutcome.WipeRequired -> {
@@ -183,6 +186,9 @@ class SessionManager(
      * is no finished vault or keys.json is damaged; unlocking then reports [UnlockResult.Unavailable].
      */
     suspend fun pinLength(): Int? = completeBlob()?.pin?.length
+
+    /** Whether a PIN may be tried now, for the lock screen's cooldown on open and after it ends (REQ-3.7). */
+    suspend fun attemptStatus(): AttemptStatus = limiter.status()
 
     /** DECRYPT cipher for BiometricPrompt, or null when fingerprint unlock is off. Throws when invalidated. */
     suspend fun biometricUnlockCipher(): Cipher? = completeBlob()?.bio?.let(hierarchy::biometricUnlockCipher)

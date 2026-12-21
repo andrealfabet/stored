@@ -1,10 +1,12 @@
 package io.github.andrealfabet.stored.ui.lock
 
+import io.github.andrealfabet.stored.security.AttemptStatus
 import io.github.andrealfabet.stored.security.UnlockResult
 import io.github.andrealfabet.stored.ui.lock.LockUiState.Status
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.test.TestCoroutineScheduler
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.setMain
@@ -15,7 +17,10 @@ import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Task 12.2: the lock screen's logic (REQ-3.2 to REQ-3.4, REQ-3.12) against a fake session. */
+/**
+ * Tasks 12.2 and 12.3: the lock screen's logic (REQ-3.2 to REQ-3.4, REQ-3.6, REQ-3.7, REQ-3.12) against a fake
+ * session whose limiter runs on the test scheduler's virtual clock.
+ */
 @OptIn(ExperimentalCoroutinesApi::class)
 class LockViewModelTest {
     private var storedLength: Int? = 8
@@ -24,9 +29,32 @@ class LockViewModelTest {
     private var gate: CompletableDeferred<Unit>? = null
     private val received = mutableListOf<CharArray>()
     private val receivedCopies = mutableListOf<String>()
+    private val scheduler = TestCoroutineScheduler()
+
+    /** Fake limiter: cooling until [coolUntil] on the virtual clock, after [failed] wrong PINs. */
+    private var coolUntil = 0L
+    private var failed = 0
+
+    private fun status(): AttemptStatus {
+        val left = coolUntil - scheduler.currentTime
+        return if (left > 0) AttemptStatus.Cooldown(left, failed) else AttemptStatus.Ready
+    }
+
+    private fun coolFor(
+        millis: Long,
+        failedAttempts: Int,
+    ) {
+        coolUntil = scheduler.currentTime + millis
+        failed = failedAttempts
+    }
+
+    private fun advance(millis: Long) {
+        scheduler.advanceTimeBy(millis)
+        scheduler.runCurrent()
+    }
 
     @Before
-    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher())
+    fun setUp() = Dispatchers.setMain(UnconfinedTestDispatcher(scheduler))
 
     @After
     fun tearDown() = Dispatchers.resetMain()
@@ -41,6 +69,8 @@ class LockViewModelTest {
                 failWith?.let { throw it }
                 result
             },
+            attemptStatus = ::status,
+            now = { scheduler.currentTime },
         )
 
     private fun LockViewModel.type(digits: String) = digits.forEach(::onDigit)
@@ -122,13 +152,52 @@ class LockViewModelTest {
     }
 
     @Test
-    fun cooldownIsReported() {
-        result = UnlockResult.Cooldown(remainingMillis = 30_000)
+    fun thirdWrongPinStartsCountdownAndKeypadComesBack() {
         val vm = newVm()
+        coolFor(30_000, 3)
+        result = UnlockResult.Cooldown(remainingMillis = 30_000, failedAttempts = 3)
         vm.type("11111111")
+        with(vm.state.value) {
+            assertEquals(Status.Cooldown, status)
+            assertEquals(30_000, cooldownRemainingMillis)
+            assertEquals(3, failedAttempts)
+            assertEquals(1, rejections)
+            assertFalse(keypadEnabled)
+        }
+        advance(10_000)
+        assertEquals(20_000, vm.state.value.cooldownRemainingMillis)
+        advance(20_000)
+        assertEquals(Status.Idle, vm.state.value.status)
+        assertTrue(vm.state.value.keypadEnabled)
+    }
+
+    @Test
+    fun cooldownRunningOnOpenIsShownAndDigitsAreIgnored() {
+        coolFor(60_000, 4)
+        val vm = newVm()
         assertEquals(Status.Cooldown, vm.state.value.status)
-        assertEquals(30_000, vm.state.value.cooldownRemainingMillis)
-        assertEquals(1, vm.state.value.rejections)
+        assertEquals(4, vm.state.value.failedAttempts)
+        assertEquals(60_000, vm.state.value.cooldownRemainingMillis)
+        vm.type("48291375")
+        vm.onDelete()
+        assertTrue("REQ-3.7: digits are off", received.isEmpty())
+        assertEquals(0, vm.state.value.digitCount)
+        advance(60_000)
+        vm.type("48291375")
+        assertEquals(listOf("48291375"), receivedCopies)
+    }
+
+    @Test
+    fun limiterDecidesWhenTheCooldownEnds() {
+        coolFor(30_000, 3)
+        val vm = newVm()
+        // The limiter now says longer (as after a reboot): the screen keeps counting instead of unlocking keys.
+        coolFor(90_000, 3)
+        advance(30_000)
+        assertEquals(Status.Cooldown, vm.state.value.status)
+        assertEquals(60_000, vm.state.value.cooldownRemainingMillis)
+        advance(60_000)
+        assertEquals(Status.Idle, vm.state.value.status)
     }
 
     @Test

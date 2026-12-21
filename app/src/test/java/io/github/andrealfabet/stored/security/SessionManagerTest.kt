@@ -157,9 +157,9 @@ class SessionManagerTest {
             val session = lockedVault()
             assertEquals(UnlockResult.WrongPin(2), session.unlockWithPin(pin("000000")))
             assertEquals(UnlockResult.WrongPin(1), session.unlockWithPin(pin("000000")))
-            assertEquals(UnlockResult.Cooldown(30_000), session.unlockWithPin(pin("000000")))
+            assertEquals(UnlockResult.Cooldown(30_000, 3), session.unlockWithPin(pin("000000")))
             // During the cooldown even the right PIN is not tried.
-            assertEquals(UnlockResult.Cooldown(30_000), session.unlockWithPin(pin()))
+            assertEquals(UnlockResult.Cooldown(30_000, 3), session.unlockWithPin(pin()))
             assertEquals(SessionState.Locked, session.state.value)
             clock.advance(30_000)
             assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))

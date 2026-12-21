@@ -4,13 +4,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
+import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.security.AttemptStatus
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.security.TestVault
 import io.github.andrealfabet.stored.security.UnlockResult
@@ -23,7 +27,10 @@ import org.junit.Test
 import org.junit.rules.TemporaryFolder
 import org.junit.runner.RunWith
 
-/** Task 12.2: ui-03 with a fake session (REQ-3.1 to REQ-3.4, REQ-3.12), plus one run over a real SessionManager. */
+/**
+ * Tasks 12.2 and 12.3: ui-03 with a fake session (REQ-3.1 to REQ-3.4, REQ-3.12), and ui-04 over a real
+ * SessionManager and AttemptLimiter with a fake clock (REQ-3.6, REQ-3.7).
+ */
 @RunWith(AndroidJUnit4::class)
 class LockScreenTest {
     @get:Rule(order = 0)
@@ -45,6 +52,8 @@ class LockScreenTest {
                     tried += String(pin)
                     answer()
                 },
+                attemptStatus = { AttemptStatus.Ready },
+                now = { 0L },
             )
         compose.setContent {
             val state by vm.state.collectAsStateWithLifecycle()
@@ -111,8 +120,54 @@ class LockScreenTest {
             vault.session.createVault("48291375".toCharArray())
         }
         vault.session.lock()
-        compose.setContent { StoredTheme { LockFlow(vault.session) } }
+        compose.setContent { StoredTheme { LockFlow(vault.session, vault.clock::elapsedRealtime) } }
         type("48291375")
         compose.waitUntil(5_000) { vault.session.state.value == SessionState.Unlocked }
+    }
+
+    @Test
+    fun thirdWrongPinShowsCountdownUntilTheLimiterAllows() {
+        val vault = TestVault(tmp.newFolder("vault"))
+        runBlocking {
+            vault.session.start()
+            vault.session.createVault("482913".toCharArray())
+        }
+        vault.session.lock()
+        compose.setContent { StoredTheme { LockFlow(vault.session, vault.clock::elapsedRealtime) } }
+        repeat(3) { type("000000") }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("PIN salah 3 kali. Coba lagi dalam 0:30").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pin_key_1").assertIsNotEnabled()
+        compose.onNodeWithText("Masukkan PIN").assertDoesNotExist()
+
+        vault.clock.advance(10_000)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("PIN salah 3 kali. Coba lagi dalam 0:20").fetchSemanticsNodes().isNotEmpty()
+        }
+
+        vault.clock.advance(20_000)
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag("lock_cooldown").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithTag("pin_key_1").assertIsEnabled()
+        type("482913")
+        compose.waitUntil(5_000) { vault.session.state.value == SessionState.Unlocked }
+    }
+
+    @Test
+    fun cooldownSurvivesReopeningTheScreen() {
+        val vault = TestVault(tmp.newFolder("vault"))
+        runBlocking {
+            vault.session.start()
+            vault.session.createVault("482913".toCharArray())
+            vault.session.lock()
+            repeat(3) { vault.session.unlockWithPin("000000".toCharArray()) }
+        }
+        compose.setContent { StoredTheme { LockFlow(vault.session, vault.clock::elapsedRealtime) } }
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithText("PIN salah 3 kali. Coba lagi dalam 0:30").fetchSemanticsNodes().isNotEmpty()
+        }
+        compose.onNodeWithTag("pin_key_1").assertIsNotEnabled()
     }
 }

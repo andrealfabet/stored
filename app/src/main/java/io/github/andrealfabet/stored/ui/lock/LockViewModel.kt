@@ -2,9 +2,12 @@ package io.github.andrealfabet.stored.ui.lock
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.andrealfabet.stored.security.AttemptStatus
 import io.github.andrealfabet.stored.security.UnlockResult
 import io.github.andrealfabet.stored.ui.designsystem.PinBuffer
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -19,28 +22,40 @@ data class LockUiState(
     val digitCount: Int = 0,
     /** From the last wrong PIN, shown until the next digit (REQ-3.4). */
     val attemptsLeftBeforeCooldown: Int = 0,
-    /** Remaining cooldown when the last try was refused (REQ-3.6); the ticking countdown is task 12.3. */
+    /** Cooldown left, updated while it runs (REQ-3.6, REQ-3.7, ui-04). */
     val cooldownRemainingMillis: Long = 0,
+    /** Wrong PINs that led to the cooldown, for "PIN salah 5 kali" (ui-04). */
+    val failedAttempts: Int = 0,
     /** Goes up by one on every refused PIN, so the screen vibrates once per refusal (REQ-3.4). */
     val rejections: Int = 0,
 ) {
     enum class Status { Loading, Idle, Verifying, WrongPin, Cooldown, Unavailable }
 
-    /** Keys are ignored while loading, while Argon2id runs, and when the key file cannot be read. */
-    val keypadEnabled: Boolean get() = status !in setOf(Status.Loading, Status.Verifying, Status.Unavailable)
+    /**
+     * Digits and delete are off while loading, while Argon2id runs, during a cooldown (REQ-3.7) and when the
+     * key file cannot be read. The fingerprint key is not governed by this (task 12.4).
+     */
+    val keypadEnabled: Boolean get() = status == Status.Idle || status == Status.WrongPin
 }
 
 /**
- * The PIN lock screen (REQ-3.1 to REQ-3.4, REQ-3.12). Digits live in a [PinBuffer] sized to the stored PIN
- * length; when it is full the PIN goes to [unlock] as a copy that the callee wipes, and the buffer is wiped
- * at once. A successful unlock needs no handling here: the session turns Unlocked and the root drops this
- * screen and its ViewModel.
+ * The PIN lock screen (REQ-3.1 to REQ-3.4, REQ-3.6, REQ-3.7, REQ-3.12). Digits live in a [PinBuffer] sized
+ * to the stored PIN length; when it is full the PIN goes to [unlock] as a copy that the callee wipes, and the
+ * buffer is wiped at once. A successful unlock needs no handling here: the session turns Unlocked and the root
+ * drops this screen and its ViewModel.
+ *
+ * A cooldown, found on open through [attemptStatus] or returned by [unlock], counts down against [now] (the
+ * same monotonic clock as the limiter). When it reaches zero the limiter is asked again, which stays the only
+ * judge of when a PIN may be tried.
  */
 class LockViewModel(
     private val pinLength: suspend () -> Int?,
     private val unlock: suspend (CharArray) -> UnlockResult,
+    private val attemptStatus: suspend () -> AttemptStatus,
+    private val now: () -> Long,
 ) : ViewModel() {
     private var buffer: PinBuffer? = null
+    private var countdown: Job? = null
     private val _state = MutableStateFlow(LockUiState())
     val state: StateFlow<LockUiState> = _state.asStateFlow()
 
@@ -52,6 +67,8 @@ class LockViewModel(
             } else {
                 buffer = PinBuffer(maxLength = length)
                 _state.value = LockUiState(status = LockUiState.Status.Idle, pinLength = length)
+                val status = runCatchingUnavailable { attemptStatus() }
+                if (status is AttemptStatus.Cooldown) startCountdown(status.remainingMillis, status.failedAttempts)
             }
         }
     }
@@ -82,7 +99,42 @@ class LockViewModel(
                     pin.fill('\u0000')
                 }
             _state.update { onResult(it, result) }
+            if (result is UnlockResult.Cooldown) startCountdown(result.remainingMillis, result.failedAttempts)
         }
+    }
+
+    /** Ticks [LockUiState.cooldownRemainingMillis] down, then returns to Idle once the limiter says Ready. */
+    private fun startCountdown(
+        remainingMillis: Long,
+        failedAttempts: Int,
+    ) {
+        countdown?.cancel()
+        buffer?.wipe()
+        countdown =
+            viewModelScope.launch {
+                var left = remainingMillis
+                var failed = failedAttempts
+                while (left > 0) {
+                    val deadline = now() + left
+                    while (true) {
+                        val l = deadline - now()
+                        if (l <= 0) break
+                        _state.update {
+                            it.copy(
+                                status = LockUiState.Status.Cooldown,
+                                digitCount = 0,
+                                cooldownRemainingMillis = l,
+                                failedAttempts = failed,
+                            )
+                        }
+                        delay(minOf(l, TICK_MILLIS))
+                    }
+                    val again = runCatchingUnavailable { attemptStatus() }
+                    left = (again as? AttemptStatus.Cooldown)?.remainingMillis ?: 0
+                    failed = (again as? AttemptStatus.Cooldown)?.failedAttempts ?: failed
+                }
+                _state.update { it.copy(status = LockUiState.Status.Idle, cooldownRemainingMillis = 0) }
+            }
     }
 
     private fun onResult(
@@ -109,6 +161,7 @@ class LockViewModel(
                     status = LockUiState.Status.Cooldown,
                     digitCount = 0,
                     cooldownRemainingMillis = result.remainingMillis,
+                    failedAttempts = result.failedAttempts,
                     rejections = s.rejections + 1,
                 )
             }
@@ -132,5 +185,10 @@ class LockViewModel(
 
     override fun onCleared() {
         buffer?.wipe()
+    }
+
+    private companion object {
+        /** Often enough that the "0:30" text changes on time; it is rounded up to whole seconds. */
+        const val TICK_MILLIS = 250L
     }
 }
