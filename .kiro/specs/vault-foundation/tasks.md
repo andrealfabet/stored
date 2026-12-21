@@ -87,8 +87,8 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 Temuan saat instrumented test STR-12 di Infinix Note 50: `AutoLockObserverDeviceTest.screenOffLocks` gagal 5 dari 7
 kali karena `ACTION_SCREEN_OFF` dibuang untuk proses cached (requirements.md keputusan review 9, design.md ADR-6).
 
-- [ ] **16.1 Kunci saat `ON_STOP` dengan layar mati.** `AutoLockObserver` menerima `isInteractive` yang bisa disuntik (`PowerManager.isInteractive` di aplikasi); `ON_STOP` saat layar mati mengunci langsung, apa pun batasnya; layar menyala tetap memakai timer. Test JVM: `ON_STOP` dengan layar mati mengunci pada batas 30 detik dan 5 menit; layar menyala tidak mengunci sebelum batas; receiver tetap mengunci. _REQ-6.2, REQ-6.3_
-- [ ] **16.2 Test perangkat yang stabil.** `AutoLockObserverDeviceTest` menguji jalur yang dijanjikan: aplikasi di foreground (activity dibuka lewat `ActivityScenario`) lalu layar dimatikan, vault terkunci lewat broadcast atau `ON_STOP`; ditambah test `ON_STOP` setelah layar mati. Test: 10 kali berturut-turut lulus di Infinix Note 50. _REQ-6.3_
+- [x] **16.1 Kunci saat `ON_STOP` dengan layar mati.** `AutoLockObserver` menerima `isInteractive` yang bisa disuntik (`PowerManager.isInteractive` di aplikasi); `ON_STOP` saat layar mati mengunci langsung, apa pun batasnya; layar menyala tetap memakai timer. Test JVM: `ON_STOP` dengan layar mati mengunci pada batas 30 detik dan 5 menit; layar menyala tidak mengunci sebelum batas; receiver tetap mengunci. _REQ-6.2, REQ-6.3_
+- [x] **16.2 Test perangkat yang stabil.** `AutoLockObserverDeviceTest` menguji jalur yang dijanjikan: aplikasi di foreground (activity dibuka lewat `ActivityScenario`) lalu layar dimatikan, vault terkunci lewat broadcast atau `ON_STOP`; ditambah test `ON_STOP` setelah layar mati. Test: 10 kali berturut-turut lulus di Infinix Note 50. _REQ-6.3_
 
 ## Keterlacakan REQ ke task
 
