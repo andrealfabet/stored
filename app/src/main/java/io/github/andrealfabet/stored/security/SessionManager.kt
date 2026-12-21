@@ -178,6 +178,12 @@ class SessionManager(
             }
         }
 
+    /**
+     * Number of PIN digits, so the lock screen can verify on the last one (REQ-3.12, ADR-11). Null when there
+     * is no finished vault or keys.json is damaged; unlocking then reports [UnlockResult.Unavailable].
+     */
+    suspend fun pinLength(): Int? = completeBlob()?.pin?.length
+
     /** DECRYPT cipher for BiometricPrompt, or null when fingerprint unlock is off. Throws when invalidated. */
     suspend fun biometricUnlockCipher(): Cipher? = completeBlob()?.bio?.let(hierarchy::biometricUnlockCipher)
 

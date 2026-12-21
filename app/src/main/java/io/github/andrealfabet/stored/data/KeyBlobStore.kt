@@ -15,12 +15,28 @@ import java.util.Base64
 /**
  * PIN path on disk. [outer] is the Keystore (`stored.pin.wrap`) seal of `innerNonce || inner`, where
  * `inner` is VK sealed with pinKey. The inner layer is never written on its own (design.md section 3).
+ *
+ * [length] is the number of PIN digits, the only fact about the PIN that is stored; the lock screen
+ * verifies as soon as that many digits are typed (REQ-3.12, REQ-5.11, ADR-11).
  */
 class PinBlob(
     val params: Argon2Params,
     val salt: ByteArray,
     val outer: SealedBox,
-)
+    val length: Int,
+) {
+    init {
+        if (length !in MIN_LENGTH..MAX_LENGTH) {
+            throw InvalidKeyBlobException("PIN length must be $MIN_LENGTH-$MAX_LENGTH")
+        }
+    }
+
+    companion object {
+        /** REQ-1.2. */
+        const val MIN_LENGTH = 6
+        const val MAX_LENGTH = 16
+    }
+}
 
 /** Everything in keys.json. No vault metadata (entry count, titles) lives here (REQ-5.1). */
 class KeyBlob(
@@ -144,6 +160,7 @@ internal object KeyBlobJson {
                         t = blob.pin.params.iterations,
                         p = blob.pin.params.parallelism,
                         salt = b64(blob.pin.salt),
+                        len = blob.pin.length,
                         outerIv = b64(blob.pin.outer.nonce),
                         outer = b64(blob.pin.outer.ciphertext),
                     ),
@@ -160,6 +177,7 @@ internal object KeyBlobJson {
                 params = Argon2Params(f.pin.m, f.pin.t, f.pin.p),
                 salt = unb64(f.pin.salt),
                 outer = box(f.pin.outerIv, f.pin.outer),
+                length = f.pin.len,
             )
         return KeyBlob(f.setupComplete, pin, f.bio?.let { box(it.iv, it.ct) })
     }
@@ -201,6 +219,7 @@ internal object KeyBlobJson {
         val t: Int,
         val p: Int,
         val salt: String,
+        val len: Int,
         val outerIv: String,
         val outer: String,
     )
