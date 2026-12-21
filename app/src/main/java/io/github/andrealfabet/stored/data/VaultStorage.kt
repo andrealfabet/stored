@@ -38,13 +38,14 @@ class RoomVaultDatabaseFile(
 
 /**
  * Everything on the device that belongs to one vault: keys.json, the database, the Keystore keys and the
- * security prefs. [eraseAll] is the vault wipe (REQ-9.6) and the cleanup of an unfinished setup (REQ-1.8).
+ * security and list prefs. [eraseAll] is the vault wipe (REQ-9.6) and the cleanup of an unfinished setup (REQ-1.8).
  */
 class VaultStorage(
     val blobs: KeyBlobStore,
     val database: VaultDatabaseFile,
     val keystore: KeystoreKeys,
     val prefs: SecurityPrefs,
+    val listPrefs: ListPrefs,
 ) {
     /** keys.json goes first: without it nothing else can be opened, even if a later step fails. */
     suspend fun eraseAll() {
@@ -52,5 +53,6 @@ class VaultStorage(
         database.delete()
         keystore.deleteAll()
         prefs.clear()
+        listPrefs.clear()
     }
 }

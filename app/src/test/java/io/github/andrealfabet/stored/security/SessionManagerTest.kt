@@ -4,11 +4,13 @@ import io.github.andrealfabet.stored.crypto.Argon2Params
 import io.github.andrealfabet.stored.crypto.FakeKeystoreKeys
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
 import io.github.andrealfabet.stored.data.FakeVaultDatabaseFile
+import io.github.andrealfabet.stored.data.InMemoryListPrefs
 import io.github.andrealfabet.stored.data.InMemorySecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlob
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -32,7 +34,8 @@ class SessionManagerTest {
     private val prefs = InMemorySecurityPrefs()
     private val clock = FakeMonotonicClock()
     private val limiter = AttemptLimiter(prefs, clock)
-    private val storage by lazy { VaultStorage(blobs, database, keystore, prefs) }
+    private val listPrefs = InMemoryListPrefs()
+    private val storage by lazy { VaultStorage(blobs, database, keystore, prefs, listPrefs) }
     private val unconfined = SessionDispatchers(Dispatchers.Unconfined, Dispatchers.Unconfined)
 
     private fun newSession() = SessionManager(hierarchy, storage, limiter, unconfined)
@@ -294,11 +297,13 @@ class SessionManagerTest {
             session.start()
             session.createVault(pin())
             prefs.update { it.copy(wipeAfterTenEnabled = true) }
+            listPrefs.setSortMode(SortMode.MANUAL)
             session.wipeVault()
             assertEquals(SessionState.NoVault, session.state.value)
             assertEquals(KeyBlobRead.Missing, blobs.read())
             assertFalse(database.exists)
             assertFalse(prefs.current().wipeAfterTenEnabled)
+            assertEquals(SortMode.DEFAULT, listPrefs.currentSortMode())
             val restarted = newSession()
             restarted.start()
             assertEquals(SessionState.NoVault, restarted.state.value)

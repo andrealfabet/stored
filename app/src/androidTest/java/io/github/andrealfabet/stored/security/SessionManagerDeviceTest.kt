@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.crypto.AndroidKeystoreKeys
 import io.github.andrealfabet.stored.crypto.Argon2Params
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
+import io.github.andrealfabet.stored.data.DataStoreListPrefs
 import io.github.andrealfabet.stored.data.DataStoreSecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlob
 import io.github.andrealfabet.stored.data.KeyBlobRead
@@ -13,6 +14,7 @@ import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
 import io.github.andrealfabet.stored.data.StoredDatabase
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +39,7 @@ class SessionManagerDeviceTest {
     private val hierarchy = KeyHierarchy(keystore, calibrate = { Argon2Params(memoryKiB = 1024, iterations = 1) })
     private val blobDir = File(context.noBackupFilesDir, "vault-session-test")
     private val prefsFile = File(context.cacheDir, "session_test.preferences_pb")
+    private val listPrefsFile = File(context.cacheDir, "session_list_test.preferences_pb")
 
     // One DataStore per file per process: each test gets its own scope and closes it in tearDown.
     private lateinit var scope: CoroutineScope
@@ -58,6 +61,7 @@ class SessionManagerDeviceTest {
                 RoomVaultDatabaseFile(context, dbName),
                 keystore,
                 DataStoreSecurityPrefs.create(prefsFile, scope),
+                DataStoreListPrefs.create(listPrefsFile, scope),
             )
         runBlocking { storage.eraseAll() }
     }
@@ -67,6 +71,7 @@ class SessionManagerDeviceTest {
         runBlocking { storage.eraseAll() }
         scope.cancel()
         prefsFile.delete()
+        listPrefsFile.delete()
         blobDir.deleteRecursively()
     }
 
@@ -158,7 +163,9 @@ class SessionManagerDeviceTest {
             val session = newSession()
             session.start()
             session.createVault(pin())
+            storage.listPrefs.setSortMode(SortMode.MANUAL)
             session.wipeVault()
+            assertEquals(SortMode.DEFAULT, storage.listPrefs.currentSortMode())
             assertEquals(SessionState.NoVault, session.state.value)
 
             val restarted = newSession()
