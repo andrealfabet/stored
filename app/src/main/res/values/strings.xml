@@ -117,4 +117,8 @@
     <string name="search_hint">Cari judul, URL, atau username</string>
     <string name="search_clear">Kosongkan pencarian</string>
     <string name="search_no_match">Tidak ada entri yang cocok</string>
+    <string name="entry_copy_password">Salin password %1$s</string>
+    <string name="entry_copied">Disalin</string>
+    <string name="entry_copied_announce">Password %1$s disalin</string>
+    <string name="copy_read_failed">Password tidak bisa dibaca</string>
 </resources>

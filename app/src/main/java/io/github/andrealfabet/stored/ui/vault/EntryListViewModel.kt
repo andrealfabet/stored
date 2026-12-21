@@ -6,17 +6,27 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
+import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.ListOrder
 import io.github.andrealfabet.stored.domain.SortMode
+import io.github.andrealfabet.stored.security.PerfTrace
+import io.github.andrealfabet.stored.security.section
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import kotlinx.coroutines.withContext
 import java.util.Locale
 
 sealed interface EntryListUiState {
@@ -34,6 +44,21 @@ sealed interface EntryListUiState {
     data object NoMatch : EntryListUiState
 }
 
+/** One-off message over the list. */
+enum class ListNotice {
+    /** "Password tidak bisa dibaca" (REQ-14.4). */
+    ReadFailed,
+}
+
+/** How long the "Disalin" mark stays on a row (REQ-14.2). */
+const val COPIED_MARK_MILLIS = 1_500L
+
+/** How long a message without action stays up. */
+const val NOTICE_MILLIS = 4_000L
+
+/** Trace section of a tap to copy, from the tap to the clip being set (REQ-NF.7). */
+const val COPY_TRACE = "stored.copy"
+
 /**
  * The entry list (REQ-11, REQ-12). Rows come from the list projection, which has no password column (REQ-11.4,
  * REQ-12.2), and are ordered by the saved sort mode then filtered by the search text, in memory (ADR-17) and off
@@ -46,11 +71,28 @@ sealed interface EntryListUiState {
 class EntryListViewModel(
     rows: Flow<List<EntryRowProjection>>,
     sortMode: Flow<SortMode>,
-    locale: () -> Locale = Locale::getDefault,
-    compute: CoroutineDispatcher = Dispatchers.Default,
+    private val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
+    private val trace: PerfTrace = PerfTrace.None,
+    private val locale: () -> Locale = Locale::getDefault,
+    private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) : ViewModel() {
     /** Text of the search field ("Cari judul, URL, atau username"). */
     val query = TextFieldState()
+
+    private val copiedIdFlow = MutableStateFlow<String?>(null)
+
+    /** Row showing "Disalin" right now, if any (REQ-14.2). */
+    val copiedId: StateFlow<String?> = copiedIdFlow
+
+    private val noticeFlow = MutableStateFlow<ListNotice?>(null)
+
+    /** Message shown over the list, if any. */
+    val notice: StateFlow<ListNotice?> = noticeFlow
+
+    /** Taps copy one at a time, so the clipboard ends with the last row tapped. */
+    private val copies = Mutex()
+    private var copiedTimer: Job? = null
+    private var noticeTimer: Job? = null
 
     val state: StateFlow<EntryListUiState> =
         combine(rows, sortMode) { projections, mode -> ListOrder.sort(projections, mode, locale()) }
@@ -58,6 +100,47 @@ class EntryListViewModel(
                 listState(sorted, ListOrder.filter(sorted, text), locale())
             }.flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Eagerly, EntryListUiState.Loading)
+
+    /**
+     * A tap on row [id] (REQ-14.1): the row calls this on the finger's up, without waiting to see whether a
+     * second tap follows (ADR-12). Decrypts and copies off the main thread; the plaintext never reaches this class.
+     */
+    fun onTap(id: String) {
+        viewModelScope.launch {
+            val result =
+                copies.withLock {
+                    trace.section(COPY_TRACE) { withContext(compute) { copy(id) } }
+                }
+            when (result) {
+                CopyResult.Copied -> markCopied(id)
+
+                CopyResult.ReadFailed -> show(ListNotice.ReadFailed)
+
+                // Deleted or locked meanwhile: the list is about to change, nothing to say.
+                CopyResult.NotCopied -> Unit
+            }
+        }
+    }
+
+    private fun markCopied(id: String) {
+        copiedTimer?.cancel()
+        copiedIdFlow.value = id
+        copiedTimer =
+            viewModelScope.launch {
+                delay(COPIED_MARK_MILLIS)
+                copiedIdFlow.value = null
+            }
+    }
+
+    private fun show(notice: ListNotice) {
+        noticeTimer?.cancel()
+        noticeFlow.value = notice
+        noticeTimer =
+            viewModelScope.launch {
+                delay(NOTICE_MILLIS)
+                noticeFlow.value = null
+            }
+    }
 
     override fun onCleared() {
         query.clearText()

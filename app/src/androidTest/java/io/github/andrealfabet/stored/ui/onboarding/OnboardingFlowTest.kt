@@ -2,10 +2,12 @@ package io.github.andrealfabet.stored.ui.onboarding
 
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextInput
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -21,6 +23,7 @@ import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.VaultServices
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.editor.EDITOR_SAVE_TAG
 import io.github.andrealfabet.stored.ui.lock.LockFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.After
@@ -59,8 +62,11 @@ class OnboardingFlowTest {
         context.deleteDatabase(DB_NAME)
     }
 
+    /** What reached the clipboard; test only, a real clipboard never keeps a String. */
+    private val clips = mutableListOf<String>()
+
     private fun services() =
-        VaultServices(vault.session, gate, vault.prefs, vault.listPrefs, clipboard = {}) {
+        VaultServices(vault.session, gate, vault.prefs, vault.listPrefs, clipboard = { clips += String(it) }) {
             EntryRepository(entriesDb.value.db.entryDao(), fieldKeyCopy = { ByteArray(32) { 3 } })
         }
 
@@ -192,6 +198,23 @@ class OnboardingFlowTest {
         compose.onNodeWithText("Hapus entri").assertDoesNotExist()
         compose.onNodeWithContentDescription("Kembali").performClick()
         assertEmptyVault()
+    }
+
+    @Test
+    fun tapOnASavedEntryCopiesItsPassword() {
+        setApp()
+        gate.available = false
+        createPin()
+        compose.onNodeWithText("Tambah entri").performClick()
+        compose.onNodeWithContentDescription("Judul").performTextInput("GitHub")
+        compose.onNodeWithContentDescription("Password").performTextInput("k7#Qm2vX!pL9")
+        compose.onNodeWithTag(EDITOR_SAVE_TAG).performClick()
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("GitHub").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("GitHub").performClick()
+        compose.waitUntil(5_000) { clips.isNotEmpty() }
+        assertEquals(listOf("k7#Qm2vX!pL9"), clips)
+        compose.onNodeWithText("Disalin").assertExists()
     }
 
     private companion object {

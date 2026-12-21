@@ -44,14 +44,13 @@ import io.github.andrealfabet.stored.ui.designsystem.NoPersonalizedLearning
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
+import io.github.andrealfabet.stored.ui.designsystem.StoredSnackbar
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 
 /** Test tag of the list itself, and prefix of each row's tag. */
 const val ENTRY_LIST_TAG = "entry_list"
 
 fun entryRowTag(id: String) = "entry_row_$id"
-
-private val CARD_RADIUS = 20.dp
 
 /**
  * The `vault` route (REQ-11.1, REQ-11.2, REQ-12): nothing while the first rows load, ui-05 without live entries,
@@ -64,18 +63,33 @@ fun EntryListScreen(
     query: TextFieldState,
     onAddEntry: () -> Unit,
     onSettings: () -> Unit,
+    copiedId: String? = null,
+    notice: ListNotice? = null,
+    onTap: (String) -> Unit = {},
 ) {
     when (state) {
-        EntryListUiState.Loading -> Box(Modifier.fillMaxSize().background(StoredTheme.colors.background))
-        EntryListUiState.Empty -> EmptyVaultScreen(onAddEntry, onSettings)
-        is EntryListUiState.Content -> EntryList(query, onAddEntry, onSettings) { EntryRows(state.rows) }
-        EntryListUiState.NoMatch -> EntryList(query, onAddEntry, onSettings) { NoMatch() }
+        EntryListUiState.Loading -> {
+            Box(Modifier.fillMaxSize().background(StoredTheme.colors.background))
+        }
+
+        EntryListUiState.Empty -> {
+            EmptyVaultScreen(onAddEntry, onSettings)
+        }
+
+        is EntryListUiState.Content -> {
+            EntryList(query, notice, onAddEntry, onSettings) { EntryRows(state.rows, copiedId, onTap) }
+        }
+
+        EntryListUiState.NoMatch -> {
+            EntryList(query, notice, onAddEntry, onSettings) { NoMatch() }
+        }
     }
 }
 
 @Composable
 private fun EntryList(
     query: TextFieldState,
+    notice: ListNotice?,
     onAddEntry: () -> Unit,
     onSettings: () -> Unit,
     body: @Composable () -> Unit,
@@ -96,19 +110,42 @@ private fun EntryList(
                 icon = StoredIcons.Plus,
                 modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp),
             )
+            if (notice != null) {
+                StoredSnackbar(
+                    stringResource(notice.message),
+                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 96.dp),
+                )
+            }
         }
     }
 }
 
+private val ListNotice.message: Int
+    get() =
+        when (this) {
+            ListNotice.ReadFailed -> R.string.copy_read_failed
+        }
+
 @Composable
-private fun EntryRows(rows: List<EntryListRow>) {
+private fun EntryRows(
+    rows: List<EntryListRow>,
+    copiedId: String?,
+    onTap: (String) -> Unit,
+) {
+    CopyAnnouncer(rows.firstOrNull { it.id == copiedId }?.title)
     LazyColumn(
         Modifier.fillMaxSize().testTag(ENTRY_LIST_TAG),
         // Room under the last row for the Tambah button.
         contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
     ) {
         itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-            EntryRowItem(row, first = index == 0, last = index == rows.lastIndex)
+            EntryRowItem(
+                row,
+                first = index == 0,
+                last = index == rows.lastIndex,
+                copied = row.id == copiedId,
+                onTap = { onTap(row.id) },
+            )
         }
     }
 }
@@ -173,80 +210,6 @@ private fun SearchField(
                     }
                 }
             },
-        )
-    }
-}
-
-/** 72 dp row in the white card: avatar letter, title, "username · host", and the copy glyph. */
-@Composable
-private fun EntryRowItem(
-    row: EntryListRow,
-    first: Boolean,
-    last: Boolean,
-) {
-    val c = StoredTheme.colors
-    val shape =
-        RoundedCornerShape(
-            topStart = if (first) CARD_RADIUS else 0.dp,
-            topEnd = if (first) CARD_RADIUS else 0.dp,
-            bottomStart = if (last) CARD_RADIUS else 0.dp,
-            bottomEnd = if (last) CARD_RADIUS else 0.dp,
-        )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .testTag(entryRowTag(row.id)),
-    ) {
-        Row(
-            Modifier.fillMaxWidth().height(72.dp).padding(horizontal = 16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Avatar(row)
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                Text(
-                    row.title,
-                    style = StoredTheme.typography.bodyStrong,
-                    color = c.ink,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Text(
-                    row.subtitle ?: stringResource(R.string.entry_no_username),
-                    style = StoredTheme.typography.secondary,
-                    color = c.ink3,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Icon(StoredIcons.Copy, contentDescription = null, tint = c.dotEmpty, modifier = Modifier.size(20.dp))
-        }
-        if (!last) {
-            Box(
-                Modifier
-                    .padding(start = 70.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(c.line),
-            )
-        }
-    }
-}
-
-@Composable
-private fun Avatar(row: EntryListRow) {
-    val avatars = StoredTheme.colors.avatars
-    val (background, letter) = avatars[row.tint % avatars.size]
-    Box(
-        Modifier.size(40.dp).clip(RoundedCornerShape(12.dp)).background(background),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            row.initial,
-            style = StoredTheme.typography.heading.copy(fontSize = 17.sp, fontWeight = FontWeight.SemiBold),
-            color = letter,
         )
     }
 }

@@ -14,7 +14,9 @@ import androidx.navigation.navArgument
 import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
+import io.github.andrealfabet.stored.domain.CopyPassword
 import io.github.andrealfabet.stored.domain.SecretClipboard
+import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.editor.EditorExit
@@ -63,11 +65,26 @@ fun VaultNavHost(services: VaultServices) {
     val entries = remember { lazy(services.openEntries) }
     NavHost(nav, startDestination = VaultRoutes.LIST) {
         composable(VaultRoutes.LIST) {
-            val vm = viewModel { EntryListViewModel(entries.value.observeRows(), services.listPrefs.sortMode) }
+            val vm =
+                viewModel {
+                    val repository = entries.value
+                    EntryListViewModel(
+                        repository.observeRows(),
+                        services.listPrefs.sortMode,
+                        copy = CopyPassword(repository, clipboard)::invoke,
+                        // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
+                        trace = AndroidPerfTrace(),
+                    )
+                }
             val state by vm.state.collectAsStateWithLifecycle()
+            val copiedId by vm.copiedId.collectAsStateWithLifecycle()
+            val notice by vm.notice.collectAsStateWithLifecycle()
             EntryListScreen(
                 state,
                 query = vm.query,
+                copiedId = copiedId,
+                notice = notice,
+                onTap = vm::onTap,
                 onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
                 onSettings = { nav.navigate(VaultRoutes.SETTINGS) },
             )

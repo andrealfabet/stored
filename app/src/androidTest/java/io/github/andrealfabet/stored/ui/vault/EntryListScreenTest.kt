@@ -1,25 +1,36 @@
 package io.github.andrealfabet.stored.ui.vault
 
+import android.view.ViewConfiguration
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.semantics.SemanticsActions
+import androidx.compose.ui.semantics.getOrNull
+import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performSemanticsAction
 import androidx.compose.ui.test.performTextReplacement
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
+import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
@@ -28,11 +39,12 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tasks 21.1 and 21.2: the list screen and its search (REQ-11, REQ-12). */
+/** Tasks 21.1 to 21.3: the list screen, its search, and tap to copy (REQ-11, REQ-12, REQ-14.1 to REQ-14.4). */
 @RunWith(AndroidJUnit4::class)
 class EntryListScreenTest {
     @get:Rule
@@ -41,15 +53,40 @@ class EntryListScreenTest {
     private val rows = MutableStateFlow(emptyList<EntryRowProjection>())
     private var adds = 0
 
+    private val copies = mutableListOf<String>()
+    private var copyResult: CopyResult = CopyResult.Copied
+
     private fun show(mode: SortMode = SortMode.AZ) {
-        val vm = EntryListViewModel(rows, flowOf(mode))
+        val vm = newVm(mode)
         compose.setContent { StoredTheme { ListRoute(vm) } }
     }
+
+    private fun newVm(mode: SortMode = SortMode.AZ) =
+        EntryListViewModel(
+            rows,
+            flowOf(mode),
+            copy = { id ->
+                synchronized(copies) { copies += id }
+                copyResult
+            },
+        )
+
+    private fun copied(): List<String> = synchronized(copies) { copies.toList() }
 
     @Composable
     private fun ListRoute(vm: EntryListViewModel) {
         val state by vm.state.collectAsStateWithLifecycle()
-        EntryListScreen(state, vm.query, onAddEntry = { adds++ }, onSettings = {})
+        val copiedId by vm.copiedId.collectAsStateWithLifecycle()
+        val notice by vm.notice.collectAsStateWithLifecycle()
+        EntryListScreen(
+            state,
+            vm.query,
+            onAddEntry = { adds++ },
+            onSettings = {},
+            copiedId = copiedId,
+            notice = notice,
+            onTap = vm::onTap,
+        )
     }
 
     private fun search(text: String) {
@@ -191,7 +228,7 @@ class EntryListScreenTest {
                     onboarding = {},
                     locked = { Text("Stored terkunci") },
                     unlocked = {
-                        vm = viewModel { EntryListViewModel(rows, flowOf(SortMode.AZ)) }
+                        vm = viewModel { newVm() }
                         ListRoute(vm)
                     },
                 )
@@ -210,4 +247,68 @@ class EntryListScreenTest {
         shownIds("2", "3", "1", "4")
         compose.runOnIdle { assertNotSame(before, vm) }
     }
+
+    @Test
+    fun oneTapCopiesExactlyOnceBeforeTheDoubleTapTimeout() {
+        rows.value = searchRows
+        show()
+        compose.mainClock.autoAdvance = false
+        val start = compose.mainClock.currentTime
+
+        compose.onNodeWithTag(entryRowTag("1")).performTouchInput { click() }
+        compose.waitUntil(2_000) { copied().isNotEmpty() }
+        // The copy did not wait for the double-tap window: the test clock has not moved past it.
+        assertTrue(compose.mainClock.currentTime - start < ViewConfiguration.getDoubleTapTimeout())
+
+        compose.mainClock.autoAdvance = true
+        compose.waitForIdle()
+        assertEquals(listOf("1"), copied())
+    }
+
+    @Test
+    fun copiedMarkAndAnnouncementShowThenGo() {
+        rows.value = searchRows
+        show()
+        compose.onNodeWithText("GitHub").performClick()
+        compose.onNodeWithText("Disalin").assertExists()
+        compose.onNodeWithContentDescription("Password GitHub disalin").assertExists()
+
+        compose.waitUntil(COPIED_MARK_MILLIS + 2_000) {
+            compose.onAllNodesWithText("Disalin").fetchSemanticsNodes().isEmpty()
+        }
+        compose.onNodeWithContentDescription("Password GitHub disalin").assertDoesNotExist()
+        assertEquals(listOf("1"), copied())
+    }
+
+    @Test
+    fun readFailureShowsGenericMessageAndNoMark() {
+        copyResult = CopyResult.ReadFailed
+        rows.value = searchRows
+        show()
+        compose.onNodeWithText("GitHub").performClick()
+        compose.onNodeWithText("Password tidak bisa dibaca").assertExists()
+        compose.onNodeWithText("Disalin").assertDoesNotExist()
+    }
+
+    @Test
+    fun talkBackClickActionCopies() {
+        rows.value = searchRows
+        show()
+        compose.onNode(hasClickLabel("Salin password GitHub")).performSemanticsAction(SemanticsActions.OnClick)
+        compose.waitUntil(2_000) { copied().isNotEmpty() }
+        assertEquals(listOf("1"), copied())
+    }
+
+    @Test
+    fun scrollAndLongPressDoNotCopy() {
+        rows.value = (1..60).map { projection("id-$it", "Entri %02d".format(it)) }
+        show()
+        compose.onNodeWithTag(ENTRY_LIST_TAG).performTouchInput { swipeUp() }
+        compose.onNodeWithTag(ENTRY_LIST_TAG).onChildren()[1].performTouchInput { longClick() }
+        compose.waitForIdle()
+        assertEquals(emptyList<String>(), copied())
+    }
+
+    private fun hasClickLabel(label: String) =
+        SemanticsMatcher("click label $label") { it.config.getOrNull(SemanticsActions.OnClick)?.label == label }
 }
