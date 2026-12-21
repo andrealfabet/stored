@@ -1,12 +1,18 @@
 package io.github.andrealfabet.stored.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
+import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.SecurityPrefs
+import io.github.andrealfabet.stored.domain.SaveEntryVersion
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
+import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
+import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
 import io.github.andrealfabet.stored.ui.vault.EmptyVaultScreen
@@ -16,11 +22,12 @@ private object VaultRoutes {
     const val LIST = "vault"
     const val SETTINGS = "settings"
     const val CHANGE_PIN = "settings/change-pin"
+    const val EDITOR_NEW = "editor/new"
 }
 
 /**
  * The vault graph. Its start screen is the first screen after setup and after every unlock (REQ-6.6).
- * Adding an entry (spec 2) is not there yet; its button does nothing for now.
+ * The entry repository is made here because the database is open only while this graph exists.
  */
 @Composable
 fun VaultNavHost(
@@ -29,9 +36,21 @@ fun VaultNavHost(
     prefs: SecurityPrefs,
 ) {
     val nav = rememberNavController()
+    // Lazy: the database is opened on first use, so screens that never touch entries do not need it.
+    val entries = remember { lazy { EntryRepository(session.database.entryDao(), session::fieldKeyCopy) } }
     NavHost(nav, startDestination = VaultRoutes.LIST) {
         composable(VaultRoutes.LIST) {
-            EmptyVaultScreen(onAddEntry = {}, onSettings = { nav.navigate(VaultRoutes.SETTINGS) })
+            EmptyVaultScreen(
+                onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
+                onSettings = { nav.navigate(VaultRoutes.SETTINGS) },
+            )
+        }
+        composable(VaultRoutes.EDITOR_NEW) {
+            val vm =
+                viewModel {
+                    EntryEditorViewModel(entryId = null) { id, draft -> SaveEntryVersion(entries.value)(id, draft) }
+                }
+            EntryEditorScreen(vm, onClose = { nav.popBackStack(VaultRoutes.EDITOR_NEW, inclusive = true) })
         }
         composable(VaultRoutes.SETTINGS) {
             SecuritySettingsRoute(

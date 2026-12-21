@@ -90,4 +90,12 @@
     <string name="settings_wipe_after_ten_on">Aktif. Vault dihapus permanen setelah 10 kali PIN salah.</string>
     <string name="field_show_password">Tampilkan password</string>
     <string name="field_hide_password">Sembunyikan password</string>
+    <string name="editor_title_new">Tambah entri</string>
+    <string name="editor_title_edit">Edit entri</string>
+    <string name="editor_save_failed">Entri belum tersimpan. Coba simpan lagi.</string>
+    <string name="action_save">Simpan</string>
+    <string name="field_title">Judul</string>
+    <string name="field_url">URL</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
 </resources>

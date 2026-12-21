@@ -2,6 +2,7 @@ package io.github.andrealfabet.stored.ui.onboarding
 
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -156,6 +157,20 @@ class OnboardingFlowTest {
         compose.onNodeWithText("Stored terkunci").assertExists()
         // The lock screen arrives in task 12.1; unlock through the session as it will.
         assertEquals(UnlockResult.Success, runBlocking { vault.session.unlockWithPin("482913".toCharArray()) })
+        assertEmptyVault()
+    }
+
+    /** Task 20.2: "Tambah entri" on the empty vault opens the add form, and Kembali returns (REQ-13.1). */
+    @Test
+    fun addButtonOpensAddForm() {
+        setApp()
+        gate.available = false
+        createPin()
+        assertEmptyVault()
+        compose.onNodeWithText("Tambah entri").performClick()
+        compose.onNodeWithContentDescription("Judul").assertExists()
+        compose.onNodeWithText("Hapus entri").assertDoesNotExist()
+        compose.onNodeWithContentDescription("Kembali").performClick()
         assertEmptyVault()
     }
 }
