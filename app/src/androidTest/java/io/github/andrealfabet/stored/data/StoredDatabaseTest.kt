@@ -86,16 +86,44 @@ class StoredDatabaseTest {
         assertFalse(open.db.isOpen)
     }
 
-    private fun entry() = EntryEntity(id = "e1", currentVersionId = "v1", createdAt = 1_000)
+    @Test
+    fun purgeSoftDeletedRemovesOnlyMarkedEntriesAndTheirVersions() =
+        runTest {
+            StoredDatabase.open(context, key, name).use { open ->
+                val dao = open.db.entryDao()
+                dao.insertWithFirstVersion(entry("live", "lv1"), version("lv1", "live"))
+                dao.insertWithFirstVersion(entry("gone", "gv1"), version("gone1", "gone").copy(id = "gv1"))
+                dao.insertVersion(version("gv2", "gone").copy(versionNo = 2))
+                open.db.openHelper.writableDatabase
+                    .execSQL("UPDATE entries SET deleted_at = 5000 WHERE id = 'gone'")
 
-    private fun version() =
-        EntryVersionEntity(
-            id = "v1",
-            entryId = "e1",
-            versionNo = 1,
-            title = "Email",
-            passwordCt = byteArrayOf(1, 2, 3),
-            passwordNonce = ByteArray(12),
-            createdAt = 1_000,
-        )
+                open.purgeSoftDeleted()
+
+                assertEquals(1, dao.observeLiveCount().first())
+                assertEquals(1, dao.versionsOf("live").size)
+                assertTrue(dao.versionsOf("gone").isEmpty())
+                open.db.openHelper.writableDatabase.query("SELECT COUNT(*) FROM entries").use { c ->
+                    c.moveToFirst()
+                    assertEquals(1, c.getInt(0))
+                }
+            }
+        }
+
+    private fun entry(
+        id: String = "e1",
+        currentVersionId: String = "v1",
+    ) = EntryEntity(id = id, currentVersionId = currentVersionId, createdAt = 1_000)
+
+    private fun version(
+        id: String = "v1",
+        entryId: String = "e1",
+    ) = EntryVersionEntity(
+        id = id,
+        entryId = entryId,
+        versionNo = 1,
+        title = "Email",
+        passwordCt = byteArrayOf(1, 2, 3),
+        passwordNonce = ByteArray(12),
+        createdAt = 1_000,
+    )
 }

@@ -7,6 +7,13 @@ import java.io.Closeable
 /** An open vault database; [close] closes it and zeroes the key copy SQLCipher holds. */
 interface OpenVaultDatabase : Closeable {
     val db: StoredDatabase
+
+    /**
+     * Deletes for good every entry still marked deleted (`deleted_at` set) and all its versions, in one
+     * transaction (spec 2 ADR-15, REQ-16.7). Synchronous: the session runs it right before [close] on lock,
+     * which may be the main thread, and right after opening on unlock.
+     */
+    fun purgeSoftDeleted()
 }
 
 /** The database file. Abstracted so the session logic runs in JVM tests. */

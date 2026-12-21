@@ -86,8 +86,28 @@ class OpenDatabase internal constructor(
     override val db: StoredDatabase,
     private val keySpec: ByteArray,
 ) : OpenVaultDatabase {
+    /**
+     * Raw SQL on the open connection, not a DAO call: Room refuses DAO work on the main thread, and lock can run
+     * there. Versions are deleted explicitly instead of relying on the foreign key's ON DELETE CASCADE.
+     */
+    override fun purgeSoftDeleted() {
+        val sql = db.openHelper.writableDatabase
+        sql.beginTransaction()
+        try {
+            sql.execSQL(PURGE_VERSIONS)
+            sql.execSQL(PURGE_ENTRIES)
+            sql.setTransactionSuccessful()
+        } finally {
+            sql.endTransaction()
+        }
+    }
+
     override fun close() {
         db.close()
         keySpec.fill(0)
     }
 }
+
+private const val PURGE_VERSIONS =
+    "DELETE FROM entry_versions WHERE entry_id IN (SELECT id FROM entries WHERE deleted_at IS NOT NULL)"
+private const val PURGE_ENTRIES = "DELETE FROM entries WHERE deleted_at IS NOT NULL"

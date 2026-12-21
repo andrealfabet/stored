@@ -200,6 +200,59 @@ class SessionManagerTest {
             }
         }
 
+    // Task 18.2: fieldKeyCopy and purge of soft-deleted entries (spec 2 ADR-15, ADR-18, REQ-16.7).
+
+    @Test
+    fun fieldKeyCopyIsNullWhileLocked() =
+        runBlocking {
+            val session = lockedVault()
+            assertNull(session.fieldKeyCopy())
+        }
+
+    @Test
+    fun fieldKeyCopyMatchesAndSurvivesLock() =
+        runBlocking {
+            val session = openVault()
+            val copy = session.fieldKeyCopy()!!
+            val keys = session.openKeysForTest()!!
+            assertTrue(copy.contentEquals(keys.fieldKey))
+            assertFalse(copy === keys.fieldKey)
+            val expected = copy.copyOf()
+            session.lock()
+            assertTrue(keys.fieldKey.all { it == 0.toByte() })
+            assertTrue(copy.contentEquals(expected))
+        }
+
+    @Test
+    fun lockPurgesBeforeClosing() =
+        runBlocking {
+            val session = openVault()
+            database.events.clear()
+            session.lock()
+            assertEquals(listOf("purge", "close"), database.events)
+        }
+
+    @Test
+    fun unlockPurgesAfterOpening() =
+        runBlocking {
+            val session = lockedVault()
+            database.events.clear()
+            assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))
+            assertEquals(listOf("purge"), database.events)
+        }
+
+    @Test
+    fun failedPurgeDoesNotBlockLockOrUnlock() =
+        runBlocking {
+            val session = openVault()
+            database.failPurge = IllegalStateException("disk")
+            session.lock()
+            assertEquals(SessionState.Locked, session.state.value)
+            assertEquals(0, database.openHandles)
+            assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))
+            assertEquals(SessionState.Unlocked, session.state.value)
+        }
+
     @Test
     fun biometricUnlockWorksAndItsFailuresAreNotCounted() =
         runBlocking {

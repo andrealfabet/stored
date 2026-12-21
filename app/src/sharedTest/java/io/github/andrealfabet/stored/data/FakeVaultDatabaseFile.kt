@@ -13,6 +13,12 @@ class FakeVaultDatabaseFile : VaultDatabaseFile {
         private set
     var failNextOpen: Exception? = null
 
+    /** Every purge and close, in order, as "purge" / "close", so tests can check purge runs before close. */
+    val events = mutableListOf<String>()
+
+    /** Thrown by every purge while set. */
+    var failPurge: Exception? = null
+
     override fun open(dbKey: ByteArray): OpenVaultDatabase {
         failNextOpen?.let {
             failNextOpen = null
@@ -25,9 +31,16 @@ class FakeVaultDatabaseFile : VaultDatabaseFile {
             private var closed = false
             override val db: StoredDatabase get() = error("No Room database in JVM tests")
 
+            override fun purgeSoftDeleted() {
+                check(!closed) { "Purge after close" }
+                events += "purge"
+                failPurge?.let { throw it }
+            }
+
             override fun close() {
                 if (!closed) openHandles--
                 closed = true
+                events += "close"
             }
         }
     }
