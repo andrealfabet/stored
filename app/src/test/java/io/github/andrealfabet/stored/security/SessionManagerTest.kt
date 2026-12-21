@@ -250,4 +250,68 @@ class SessionManagerTest {
             restarted.start()
             assertEquals(SessionState.NoVault, restarted.state.value)
         }
+
+    // Task 13.2: Ganti PIN (REQ-9.2, REQ-9.3).
+
+    private suspend fun openVault(): SessionManager {
+        val session = newSession()
+        session.start()
+        session.createVault(pin())
+        return session
+    }
+
+    @Test
+    fun verifyPinCountsWrongPinsAndResetsOnRightOne() =
+        runBlocking {
+            val session = openVault()
+            assertEquals(UnlockResult.WrongPin(2), session.verifyPin(pin("000000")))
+            assertEquals(1, prefs.current().failedAttempts)
+            val typed = pin()
+            assertEquals(UnlockResult.Success, session.verifyPin(typed))
+            assertTrue(typed.all { it == '\u0000' })
+            assertEquals(0, prefs.current().failedAttempts)
+            assertEquals(SessionState.Unlocked, session.state.value)
+        }
+
+    @Test
+    fun verifyPinCoolsDownLikeTheLockScreen() =
+        runBlocking {
+            val session = openVault()
+            repeat(2) { session.verifyPin(pin("000000")) }
+            assertEquals(UnlockResult.Cooldown(30_000, 3), session.verifyPin(pin("000000")))
+            assertEquals("not tried during a cooldown", UnlockResult.Cooldown(30_000, 3), session.verifyPin(pin()))
+        }
+
+    @Test
+    fun changePinRewrapsWithoutTouchingTheDatabase() =
+        runBlocking {
+            val session = openVault()
+            val dbKey = session.openKeysForTest()!!.dbKey.copyOf()
+            val bioBefore = (blobs.read() as KeyBlobRead.Present).blob.bio
+            val old = pin()
+            val fresh = pin("90817263")
+            assertEquals(UnlockResult.Success, session.changePin(old, fresh))
+            assertTrue(old.all { it == '\u0000' } && fresh.all { it == '\u0000' })
+            val blob = (blobs.read() as KeyBlobRead.Present).blob
+            assertEquals("REQ-5.11", 8, blob.pin.length)
+            assertEquals(bioBefore, blob.bio)
+
+            session.lock()
+            assertTrue(session.unlockWithPin(pin()) is UnlockResult.WrongPin)
+            assertEquals(UnlockResult.Success, session.unlockWithPin(pin("90817263")))
+            assertTrue(dbKey.contentEquals(session.openKeysForTest()!!.dbKey))
+        }
+
+    @Test
+    fun changePinWithWrongOldPinIsCountedAndChangesNothing() =
+        runBlocking {
+            val session = openVault()
+            val before =
+                (blobs.read() as KeyBlobRead.Present)
+                    .blob.pin.salt
+                    .copyOf()
+            assertEquals(UnlockResult.WrongPin(2), session.changePin(pin("000000"), pin("90817263")))
+            assertEquals(1, prefs.current().failedAttempts)
+            assertTrue(before.contentEquals((blobs.read() as KeyBlobRead.Present).blob.pin.salt))
+        }
 }
