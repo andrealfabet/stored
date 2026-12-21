@@ -187,4 +187,18 @@ class EntryRepositoryTest {
                     .size,
             )
         }
+
+    /** Task 21.1: listing rows never takes fieldKey, so no password is decrypted for the list (REQ-11.4, REQ-NF.6). */
+    @Test
+    fun listRowsNeverTouchTheFieldKey() =
+        runBlocking<Unit> {
+            repo.create(fields, "k7#Qm2vX!pL9".toCharArray())
+            repo.create(EntryFields("Bank", null, null), "x".toCharArray())
+            val keysBefore = handedOut.size
+
+            val rows = repo.observeRows().first()
+
+            assertEquals(2, rows.size)
+            assertEquals(keysBefore, handedOut.size)
+        }
 }

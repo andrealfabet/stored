@@ -111,4 +111,6 @@
     <string name="editor_delete_body">Entri ini dan riwayat versinya dihapus. Kamu bisa mengurungkannya sesaat dari daftar.</string>
     <string name="editor_delete_action">Hapus</string>
     <string name="editor_delete_failed">Entri belum terhapus. Coba lagi.</string>
+    <string name="vault_add">Tambah</string>
+    <string name="entry_no_username">Tanpa username</string>
 </resources>

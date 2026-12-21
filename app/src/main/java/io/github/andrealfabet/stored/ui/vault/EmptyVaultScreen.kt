@@ -32,7 +32,7 @@ import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredMark
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 
-/** ui-05: the first vault screen after setup and after unlock (REQ-10.2). Entries come in spec 2. */
+/** ui-05: the vault without live entries (REQ-10.2, REQ-11.2). */
 @Composable
 fun EmptyVaultScreen(
     onAddEntry: () -> Unit,
@@ -46,18 +46,7 @@ fun EmptyVaultScreen(
             .background(c.background)
             .safeDrawingPadding(),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .height(64.dp)
-                .padding(start = 16.dp, end = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            StoredMark(32.dp)
-            Spacer(Modifier.size(12.dp))
-            Text("Stored", style = t.title, color = c.ink, modifier = Modifier.weight(1f).semantics { heading() })
-            StoredIconButton(StoredIcons.Settings, stringResource(R.string.settings), onSettings, tint = c.ink)
-        }
+        VaultHeader(onSettings)
         Column(
             Modifier
                 .weight(1f)
@@ -93,5 +82,28 @@ fun EmptyVaultScreen(
             Spacer(Modifier.height(28.dp))
             StoredButton(stringResource(R.string.vault_add_entry), onAddEntry, icon = StoredIcons.Plus)
         }
+    }
+}
+
+/** 64 dp bar of ui-05 and ui-06: the mark, "Stored", and Pengaturan. */
+@Composable
+internal fun VaultHeader(onSettings: () -> Unit) {
+    val c = StoredTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .height(64.dp)
+            .padding(start = 16.dp, end = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        StoredMark(32.dp)
+        Spacer(Modifier.size(12.dp))
+        Text(
+            "Stored",
+            style = StoredTheme.typography.title,
+            color = c.ink,
+            modifier = Modifier.weight(1f).semantics { heading() },
+        )
+        StoredIconButton(StoredIcons.Settings, stringResource(R.string.settings), onSettings, tint = c.ink)
     }
 }
