@@ -44,7 +44,7 @@ class MainActivity : FragmentActivity() {
                     state = state,
                     onboarding = { onFinished -> OnboardingFlow(session, biometricGate, onFinished) },
                     locked = { LockFlow(session, biometricGate) },
-                    unlocked = { VaultNavHost(session, biometricGate, securityPrefs) },
+                    unlocked = { VaultNavHost(session, biometricGate, securityPrefs, clipboard) },
                 )
             }
         }

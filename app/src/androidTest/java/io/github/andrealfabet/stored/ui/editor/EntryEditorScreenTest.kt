@@ -1,5 +1,7 @@
 package io.github.andrealfabet.stored.ui.editor
 
+import androidx.compose.ui.semantics.SemanticsProperties
+import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
@@ -8,38 +10,56 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performTextClearance
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.FakeEntryVersions
-import io.github.andrealfabet.stored.domain.SaveEntryVersion
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Task 20.2: "Tambah entri" form (REQ-13.1, REQ-13.3, REQ-13.7). */
+/** Tasks 20.2 and 20.3: "Tambah entri" and "Edit entri" (REQ-13.1 to REQ-13.3, REQ-13.6 to REQ-13.11). */
 @RunWith(AndroidJUnit4::class)
 class EntryEditorScreenTest {
     @get:Rule
     val compose = createComposeRule()
 
     private val store = FakeEntryVersions()
-    private var saveCalls = 0
+    private val copies = mutableListOf<String>()
     private var closes = 0
 
-    private fun setForm() {
-        val save = SaveEntryVersion(store)
-        val vm =
-            EntryEditorViewModel(null) { id, draft ->
-                saveCalls++
-                save(id, draft)
-            }
+    private fun setForm(entryId: String? = null) {
+        val vm = EntryEditorViewModel(entryId, versions = { store }, clipboard = { copies += String(it) })
         compose.setContent { StoredTheme { EntryEditorScreen(vm, onClose = { closes++ }) } }
     }
+
+    /** An existing entry, version 1, opened in the edit form. */
+    private fun setEditForm(): String {
+        val id =
+            runBlocking {
+                store.create(EntryFields("GitHub", "github.com", "dev.budi"), SECRET.toCharArray())
+            }
+        setForm(id)
+        compose.waitUntil(5_000) { fieldText("Judul") == "GitHub" }
+        return id
+    }
+
+    private fun fieldText(label: String): String =
+        compose
+            .onNodeWithContentDescription(label)
+            .fetchSemanticsNode()
+            .config
+            .getOrNull(SemanticsProperties.EditableText)
+            ?.text
+            .orEmpty()
 
     private fun type(
         label: String,
@@ -100,7 +120,6 @@ class EntryEditorScreenTest {
         save().performClick()
         compose.waitUntil(5_000) { closes == 1 }
 
-        assertEquals(1, saveCalls)
         assertEquals(1, store.writes)
         val version =
             store.versions.values
@@ -123,5 +142,68 @@ class EntryEditorScreenTest {
         assertEquals(0, closes)
         assertFalse(store.versions.isNotEmpty())
         save().assertIsEnabled()
+    }
+
+    @Test
+    fun editFormShowsTheCurrentVersion() {
+        setEditForm()
+        compose.onNodeWithText("Edit entri").assertExists()
+        assertEquals("github.com", fieldText("URL"))
+        assertEquals("dev.budi", fieldText("Username"))
+        assertEquals(SECRET, fieldText("Password"))
+        compose.onNodeWithText("Password lama tetap tersimpan di riwayat.").assertExists()
+        compose.onNodeWithText("Versi 1 · diubah ", substring = true).assertExists()
+        // The decrypted copy is wiped once it is in the field.
+        assertTrue(store.handedOut.all { chars -> chars.all { it == '\u0000' } })
+    }
+
+    @Test
+    fun saveWithoutChangesWritesNothing() {
+        setEditForm()
+        save().performClick()
+        compose.waitUntil(5_000) { closes == 1 }
+        assertEquals(1, store.writes)
+    }
+
+    @Test
+    fun saveWithChangesWritesTheNextVersion() {
+        val id = setEditForm()
+        compose.onNodeWithContentDescription("Username").performTextReplacement("dev.ani")
+        save().performClick()
+        compose.waitUntil(5_000) { closes == 1 }
+
+        assertEquals(2, store.writes)
+        val latest = store.versions.getValue(id).last()
+        assertEquals(2, latest.versionNo)
+        assertEquals(EntryFields("GitHub", "github.com", "dev.ani"), latest.fields)
+        assertEquals(SECRET, String(latest.password))
+    }
+
+    @Test
+    fun copyButtonsGoThroughTheClipboardGuard() {
+        setEditForm()
+        compose.onNodeWithContentDescription("Salin username").assertHeightIsAtLeast(48.dp).performClick()
+        compose.onNodeWithContentDescription("Salin URL").performClick()
+        compose.runOnIdle { assertEquals(listOf("dev.budi", "github.com"), copies) }
+    }
+
+    @Test
+    fun copyButtonIsOffWhileItsFieldIsEmpty() {
+        setEditForm()
+        compose.onNodeWithContentDescription("Username").performTextClearance()
+        compose.onNodeWithContentDescription("Salin username").assertIsNotEnabled()
+    }
+
+    @Test
+    fun unreadablePasswordKeepsSaveOff() {
+        val id = runBlocking { store.create(EntryFields("GitHub", null, null), SECRET.toCharArray()) }
+        store.tampered += id
+        setForm(id)
+        compose.onNodeWithText("Entri tidak bisa dibuka. Password tidak bisa dibaca.").assertExists()
+        save().assertIsNotEnabled()
+    }
+
+    private companion object {
+        const val SECRET = "k7#Qm2vX!pL9"
     }
 }

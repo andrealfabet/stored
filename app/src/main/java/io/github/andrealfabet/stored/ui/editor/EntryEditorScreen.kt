@@ -1,6 +1,8 @@
 package io.github.andrealfabet.stored.ui.editor
 
+import androidx.annotation.StringRes
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -13,8 +15,11 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -42,7 +47,8 @@ import io.github.andrealfabet.stored.ui.designsystem.WarningNote
 const val EDITOR_SAVE_TAG = "editor_save"
 
 /**
- * ui-09: "Tambah entri" form (REQ-13.1, REQ-13.3, REQ-13.7). A new entry has no history row and no "Hapus entri".
+ * ui-09: "Tambah entri" and "Edit entri" (REQ-13.1 to REQ-13.3, REQ-13.6 to REQ-13.11). A new entry has no
+ * version row, no copy buttons and no "Hapus entri".
  * [onClose] leaves the form after a save or on Kembali.
  */
 @Composable
@@ -72,19 +78,76 @@ fun EntryEditorScreen(
                 .padding(start = StoredSpacing.m, end = StoredSpacing.m, top = 8.dp, bottom = 24.dp),
             verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
-            StoredFormTextField(vm.title, stringResource(R.string.field_title), Modifier.fillMaxWidth())
-            StoredFormTextField(
-                vm.url,
-                stringResource(R.string.field_url),
-                Modifier.fillMaxWidth(),
-                keyboardType = KeyboardType.Uri,
-            )
-            StoredFormTextField(vm.username, stringResource(R.string.field_username), Modifier.fillMaxWidth())
-            StoredSecureTextField(vm.password, stringResource(R.string.field_password), Modifier.fillMaxWidth())
-            if (vm.failed) {
-                WarningNote(stringResource(R.string.editor_save_failed), tone = NoteTone.Danger)
-            }
+            EditorFields(vm)
+            if (vm.loadFailed) WarningNote(stringResource(R.string.editor_load_failed), tone = NoteTone.Danger)
+            if (vm.failed) WarningNote(stringResource(R.string.editor_save_failed), tone = NoteTone.Danger)
+            vm.current?.let { VersionRow(it.versionNo, it.changedAt) }
         }
+    }
+}
+
+@Composable
+private fun EditorFields(vm: EntryEditorViewModel) {
+    val editing = !vm.isNew
+    StoredFormTextField(vm.title, stringResource(R.string.field_title), Modifier.fillMaxWidth())
+    StoredFormTextField(
+        vm.url,
+        stringResource(R.string.field_url),
+        Modifier.fillMaxWidth(),
+        keyboardType = KeyboardType.Uri,
+        trailing = if (editing) ({ CopyButton(R.string.editor_copy_url, vm.url, vm::onCopyUrl) }) else null,
+    )
+    StoredFormTextField(
+        vm.username,
+        stringResource(R.string.field_username),
+        Modifier.fillMaxWidth(),
+        trailing =
+            if (editing) ({ CopyButton(R.string.editor_copy_username, vm.username, vm::onCopyUsername) }) else null,
+    )
+    StoredSecureTextField(
+        vm.password,
+        stringResource(R.string.field_password),
+        Modifier.fillMaxWidth(),
+        supportingText = if (editing) stringResource(R.string.editor_history_note) else null,
+    )
+}
+
+/** 48 dp copy button, off while its field is empty. */
+@Composable
+private fun CopyButton(
+    @StringRes label: Int,
+    field: TextFieldState,
+    onCopy: () -> Unit,
+) {
+    StoredIconButton(StoredIcons.Copy, stringResource(label), onCopy, enabled = field.text.isNotBlank())
+}
+
+/**
+ * "Versi N · diubah <tanggal, jam>" of the current version (REQ-13.11). Plain text for now: the history screen
+ * it will open comes in spec 3 (entry-history).
+ */
+@Composable
+private fun VersionRow(
+    versionNo: Int,
+    changedAt: Long,
+) {
+    val c = StoredTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .clip(StoredTheme.shapes.medium)
+            .background(c.surface)
+            .border(1.dp, c.line, StoredTheme.shapes.medium)
+            .padding(horizontal = StoredSpacing.m, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(StoredSpacing.s),
+    ) {
+        Icon(StoredIcons.Clock, contentDescription = null, tint = c.ink2, modifier = Modifier.size(22.dp))
+        Text(
+            stringResource(R.string.editor_version_line, versionNo, formatChangedAt(changedAt)),
+            style = StoredTheme.typography.body,
+            color = c.ink2,
+        )
     }
 }
 

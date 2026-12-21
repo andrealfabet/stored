@@ -3,12 +3,14 @@ package io.github.andrealfabet.stored.ui
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
+import androidx.navigation.navArgument
 import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.SecurityPrefs
-import io.github.andrealfabet.stored.domain.SaveEntryVersion
+import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
@@ -23,6 +25,8 @@ private object VaultRoutes {
     const val SETTINGS = "settings"
     const val CHANGE_PIN = "settings/change-pin"
     const val EDITOR_NEW = "editor/new"
+    const val ENTRY_ID = "entryId"
+    const val EDITOR_EDIT = "editor/{$ENTRY_ID}"
 }
 
 /**
@@ -34,6 +38,7 @@ fun VaultNavHost(
     session: SessionManager,
     gate: BiometricGate,
     prefs: SecurityPrefs,
+    clipboard: SecretClipboard,
 ) {
     val nav = rememberNavController()
     // Lazy: the database is opened on first use, so screens that never touch entries do not need it.
@@ -46,11 +51,16 @@ fun VaultNavHost(
             )
         }
         composable(VaultRoutes.EDITOR_NEW) {
-            val vm =
-                viewModel {
-                    EntryEditorViewModel(entryId = null) { id, draft -> SaveEntryVersion(entries.value)(id, draft) }
-                }
+            val vm = viewModel { EntryEditorViewModel(entryId = null, versions = entries::value, clipboard) }
             EntryEditorScreen(vm, onClose = { nav.popBackStack(VaultRoutes.EDITOR_NEW, inclusive = true) })
+        }
+        composable(
+            VaultRoutes.EDITOR_EDIT,
+            arguments = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType }),
+        ) { entry ->
+            val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
+            val vm = viewModel { EntryEditorViewModel(entryId = id, versions = entries::value, clipboard) }
+            EntryEditorScreen(vm, onClose = { nav.popBackStack(VaultRoutes.EDITOR_EDIT, inclusive = true) })
         }
         composable(VaultRoutes.SETTINGS) {
             SecuritySettingsRoute(

@@ -54,7 +54,7 @@ class OnboardingFlowTest {
                     state = state,
                     onboarding = { finish -> OnboardingFlow(vault.session, gate, finish) },
                     locked = { LockFlow(vault.session, gate) },
-                    unlocked = { VaultNavHost(vault.session, gate, vault.prefs) },
+                    unlocked = { VaultNavHost(vault.session, gate, vault.prefs, clipboard = {}) },
                 )
             }
         }

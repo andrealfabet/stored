@@ -66,13 +66,15 @@ fun StoredFormTextField(
 
 /**
  * Password field (REQ-13.4, REQ-13.5): hidden by default, shown only while the eye button is on. Uses
- * `KeyboardType.Password`, autocorrect off, and [NoPersonalizedLearning]. [trailing] comes after the eye button.
+ * `KeyboardType.Password`, autocorrect off, and [NoPersonalizedLearning]. [trailing] comes after the eye button;
+ * [supportingText] is a grey line under the field.
  */
 @Composable
 fun StoredSecureTextField(
     state: TextFieldState,
     label: String,
     modifier: Modifier = Modifier,
+    supportingText: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -96,6 +98,9 @@ fun StoredSecureTextField(
                     }
                 },
             )
+        }
+        if (supportingText != null) {
+            Text(supportingText, style = StoredTheme.typography.caption, color = StoredTheme.colors.ink3)
         }
     }
 }
