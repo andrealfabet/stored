@@ -28,6 +28,7 @@ class KeyBlobStoreTest {
             params = Argon2Params(memoryKiB = 65536, iterations = 3, parallelism = 1),
             salt = ByteArray(16) { it.toByte() },
             outer = SealedBox(ByteArray(12) { 7 }, ByteArray(60) { (it * 3).toByte() }),
+            length = 8,
         )
     private val bio = SealedBox(ByteArray(12) { 9 }, ByteArray(48) { (it + 100).toByte() })
 
@@ -45,6 +46,7 @@ class KeyBlobStoreTest {
         assertArrayEquals(pin.salt, first.pin.salt)
         assertArrayEquals(pin.outer.nonce, first.pin.outer.nonce)
         assertArrayEquals(pin.outer.ciphertext, first.pin.outer.ciphertext)
+        assertEquals(8, first.pin.length)
         assertNull(first.bio)
 
         store.write(first.copy(bio = bio))
@@ -68,7 +70,7 @@ class KeyBlobStoreTest {
         store.write(KeyBlob(setupComplete = true, pin = pin, bio = bio))
         val root = Json.parseToJsonElement(keysFile.readText()).jsonObject
         assertEquals(setOf("v", "setupComplete", "pin", "bio"), root.keys)
-        assertEquals(setOf("kdf", "m", "t", "p", "salt", "outerIv", "outer"), (root["pin"] as JsonObject).keys)
+        assertEquals(setOf("kdf", "m", "t", "p", "salt", "len", "outerIv", "outer"), (root["pin"] as JsonObject).keys)
         assertEquals(setOf("iv", "ct"), (root["bio"] as JsonObject).keys)
     }
 
@@ -97,6 +99,10 @@ class KeyBlobStoreTest {
                 valid.replace(Regex("\"outerIv\":\"[^\"]*\""), "\"outerIv\":\"AAAA\""),
                 valid.replace(Regex("\"salt\":\"[^\"]*\""), "\"salt\":\"%%%\""),
                 valid.replace(Regex("\"t\":\\d+"), "\"t\":0"),
+                // REQ-5.11: the PIN length is required and must be 6-16.
+                valid.replace(Regex("\"len\":\\d+,"), ""),
+                valid.replace(Regex("\"len\":\\d+"), "\"len\":5"),
+                valid.replace(Regex("\"len\":\\d+"), "\"len\":17"),
                 valid.substring(0, valid.length / 2),
             )
         for (text in cases) {

@@ -89,6 +89,7 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-3.9 | WHEN unlock berhasil (PIN atau sidik jari), THE SYSTEM SHALL mengatur ulang hitungan gagal ke 0. |
 | REQ-3.11 | THE SYSTEM SHALL tidak menghitung kegagalan sidik jari sebagai percobaan PIN gagal. |
 | REQ-3.10 | THE SYSTEM SHALL memverifikasi PIN hanya dengan mencoba membuka bungkus VK, tanpa menyimpan hash PIN terpisah. |
+| REQ-3.12 | WHEN jumlah digit yang dimasukkan mencapai panjang PIN yang tersimpan (REQ-5.11), THE SYSTEM SHALL memverifikasi PIN secara otomatis tanpa tombol konfirmasi, dan mengabaikan digit tambahan. |
 
 ### REQ-4 Membuka kunci dengan sidik jari
 
@@ -119,6 +120,7 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | REQ-5.8 | THE SYSTEM SHALL membuat skema database versi 1 berisi tabel `entries` (termasuk `sort_index`) dan `entry_versions` sesuai model data di tech.md, dengan strategi migrasi eksplisit (tanpa destructive migration). |
 | REQ-5.9 | IF blob kunci atau ciphertext gagal diautentikasi GCM, THEN THE SYSTEM SHALL menolaknya dan tidak pernah memakai hasil dekripsi parsial. |
 | REQ-5.10 | THE SYSTEM SHALL tidak memakai `androidx.security:security-crypto` maupun `net.zetetic:android-database-sqlcipher`. |
+| REQ-5.11 | WHEN PIN dibuat (REQ-1.6) atau diganti (REQ-9.2), THE SYSTEM SHALL menyimpan panjang PIN (6-16) di blob kunci bersama parameter KDF. Panjang PIN adalah satu-satunya informasi tentang PIN yang disimpan; IF nilainya tidak ada atau di luar 6-16, THEN THE SYSTEM SHALL memperlakukan blob kunci sebagai rusak. |
 
 ### REQ-6 Sesi dan kunci otomatis
 
@@ -200,12 +202,16 @@ Semua asumsi draft dikonfirmasi pengguna pada 16 Des 2026, dengan satu revisi.
 5. **Sidik jari (REQ-3.11):** kegagalan sidik jari tidak dihitung sebagai percobaan PIN gagal.
 6. **Asal branch:** spec dibuat dari `main`, karena `main` berisi yang sudah disetujui. STR-1 sampai STR-3 masuk `main` lewat `release/0.1`.
 7. **`sort_index`** (STR-3 disetujui) masuk skema versi 1 (REQ-5.8).
+8. **Kirim PIN di layar kunci (REQ-3.12, REQ-5.11), 21 Des 2026.** Artboard `ui-03` tidak punya tombol kirim dan
+   panjang PIN bervariasi (6-16). Pengguna memilih menyimpan panjang PIN di `keys.json` dan memverifikasi otomatis
+   saat digit terakhir masuk, bukan tombol "Buka" atau tombol Enter di keypad. Konsekuensi keamanannya dicatat di
+   design.md ADR-11 dan bagian 9.
 9. **Kunci saat layar mati (REQ-6.3), STR-16, 21 Des 2026.** Pengujian di Infinix Note 50 (Android 16) menunjukkan
    `ACTION_SCREEN_OFF` dibuang (`SKIPPED`, "Hiber/broadcast restricted queue") untuk aplikasi yang sudah cached di
    background, sedangkan saat aplikasi di foreground broadcast sampai dalam sekitar 130 ms. Pengguna memilih: tetap
    memakai broadcast, ditambah kunci saat `ON_STOP` bila `PowerManager.isInteractive` bernilai false. Layar mati saat
    aplikasi sudah di background tidak lagi dijanjikan mengunci saat itu juga; jaminannya batas REQ-6.2. Rincian di
-   design.md ADR-6 dan bagian 9. (Nomor 8 dipakai keputusan review STR-12.)
+   design.md ADR-6 dan bagian 9.
 
 Asumsi lain dari draft tetap berlaku:
 - Sidik jari tetap bisa dipakai saat jeda PIN (REQ-3.7), sesuai desain `ui-04`.

@@ -18,6 +18,7 @@ import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.data.VaultStorage
 import io.github.andrealfabet.stored.security.AndroidBiometricGate
 import io.github.andrealfabet.stored.security.AndroidMonotonicClock
+import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.AttemptLimiter
 import io.github.andrealfabet.stored.security.AutoLockObserver
 import io.github.andrealfabet.stored.security.BiometricGate
@@ -80,7 +81,7 @@ object VaultModule {
         hierarchy: KeyHierarchy,
         storage: VaultStorage,
         limiter: AttemptLimiter,
-    ) = SessionManager(hierarchy, storage, limiter)
+    ) = SessionManager(hierarchy, storage, limiter, trace = AndroidPerfTrace())
 
     @Provides
     @Singleton

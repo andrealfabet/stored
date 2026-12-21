@@ -134,11 +134,19 @@ class KeyHierarchy(
     /** Deletes the biometric key; the caller also drops `bio` from keys.json (REQ-9.1). */
     fun disableBiometric() = keystore.deleteBioKey()
 
-    /** Seals [vk] under a fresh salt and calibration. [pin] is wiped; [vk] is not. */
+    /**
+     * Seals [vk] under a fresh salt and calibration and records the PIN length (REQ-5.11).
+     * [pin] is wiped; [vk] is not.
+     */
     private fun wrapPin(
         vk: ByteArray,
         pin: CharArray,
     ): PinBlob {
+        val length = pin.size
+        if (length !in PinBlob.MIN_LENGTH..PinBlob.MAX_LENGTH) {
+            pin.fill('\u0000')
+            throw IllegalArgumentException("PIN must be ${PinBlob.MIN_LENGTH}-${PinBlob.MAX_LENGTH} digits")
+        }
         val params = calibrate()
         val salt = ByteArray(Argon2idKdf.SALT_BYTES).also(random::nextBytes)
         val pinKey = kdf.derive(pin, salt, params)
@@ -150,7 +158,7 @@ class KeyHierarchy(
             }
         val payload = inner.nonce + inner.ciphertext
         try {
-            return PinBlob(params, salt, keystore.pinSeal(payload, PIN_AAD))
+            return PinBlob(params, salt, keystore.pinSeal(payload, PIN_AAD), length)
         } finally {
             payload.fill(0)
             inner.ciphertext.fill(0)

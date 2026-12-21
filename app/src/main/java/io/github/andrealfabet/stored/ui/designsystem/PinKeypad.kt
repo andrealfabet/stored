@@ -122,13 +122,15 @@ private fun IconKey(
 }
 
 /**
- * Dots for the digits typed so far (REQ-3.2): at least [PinBuffer.MIN_LENGTH] dots, more as the PIN grows.
+ * Dots for the digits typed so far (REQ-3.2). With [slots] (the lock screen, which knows the PIN length,
+ * ADR-11) exactly that many; otherwise at least [PinBuffer.MIN_LENGTH], more as the PIN grows.
  * TalkBack hears the count only, never a digit (REQ-10.3).
  */
 @Composable
 fun PinDots(
     count: Int,
     modifier: Modifier = Modifier,
+    slots: Int? = null,
 ) {
     val c = StoredTheme.colors
     val description =
@@ -141,7 +143,7 @@ fun PinDots(
         modifier = modifier.semantics(mergeDescendants = true) { contentDescription = description }.testTag("pin_dots"),
         horizontalArrangement = Arrangement.spacedBy(DotGap),
     ) {
-        repeat(maxOf(PinBuffer.MIN_LENGTH, count)) { i ->
+        repeat(slots ?: maxOf(PinBuffer.MIN_LENGTH, count)) { i ->
             val filled = i < count
             Box(
                 Modifier
