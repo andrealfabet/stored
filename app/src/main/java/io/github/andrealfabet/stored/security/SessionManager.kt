@@ -69,6 +69,7 @@ class SessionManager(
     private val storage: VaultStorage,
     private val limiter: AttemptLimiter,
     private val dispatchers: SessionDispatchers = SessionDispatchers(),
+    private val trace: PerfTrace = PerfTrace.None,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Locked)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -156,7 +157,9 @@ class SessionManager(
         val startedAt = generationNow()
         val opened =
             try {
-                withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) }
+                trace.section(TRACE_PIN_KDF) {
+                    withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) }
+                }
             } catch (e: WrongPinException) {
                 return onWrongPin()
             } catch (e: GeneralSecurityException) {
@@ -205,7 +208,9 @@ class SessionManager(
             val startedAt = generationNow()
             val opened =
                 try {
-                    withContext(dispatchers.crypto) { hierarchy.unlockWithBiometric(authenticatedCipher, bio) }
+                    trace.section(TRACE_BIO_UNWRAP) {
+                        withContext(dispatchers.crypto) { hierarchy.unlockWithBiometric(authenticatedCipher, bio) }
+                    }
                 } catch (e: GeneralSecurityException) {
                     return@withLock UnlockResult.Unavailable
                 }
@@ -270,8 +275,13 @@ class SessionManager(
         _state.value = SessionState.NoVault
     }
 
-    @Suppress("SwallowedException") // A database that will not open is reported as Unavailable.
     private suspend fun openSession(
+        opened: VaultKeys,
+        startedAt: Long,
+    ): UnlockResult = trace.section(TRACE_OPEN) { openSessionUntraced(opened, startedAt) }
+
+    @Suppress("SwallowedException") // A database that will not open is reported as Unavailable.
+    private suspend fun openSessionUntraced(
         opened: VaultKeys,
         startedAt: Long,
     ): UnlockResult {
@@ -318,4 +328,13 @@ class SessionManager(
 
     @VisibleForTesting
     internal fun openKeysForTest(): VaultKeys? = synchronized(guard) { keys }
+
+    companion object {
+        /** Keystore outer layer, Argon2id and the inner GCM open: the part REQ-NF.2 leaves out. */
+        const val TRACE_PIN_KDF = "stored.unlock.pinKdf"
+        const val TRACE_BIO_UNWRAP = "stored.unlock.bioUnwrap"
+
+        /** Database open, count reset and publishing Unlocked: inside the REQ-NF.2 budget. */
+        const val TRACE_OPEN = "stored.unlock.open"
+    }
 }
