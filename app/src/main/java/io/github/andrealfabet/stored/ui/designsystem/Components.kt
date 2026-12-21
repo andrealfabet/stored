@@ -40,6 +40,9 @@ import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.unit.dp
 
+/** Variants without a background of their own. */
+private val TEXT_VARIANTS = setOf(ButtonVariant.Text, ButtonVariant.DangerText)
+
 /** Button styles on the Fondasi sheet. */
 enum class ButtonVariant {
     /** Amber: the main action of a screen. */
@@ -50,6 +53,9 @@ enum class ButtonVariant {
     Danger,
     Secondary,
     Text,
+
+    /** Danger-coloured text button, e.g. "Hapus entri" at the foot of a form. */
+    DangerText,
 }
 
 /**
@@ -71,11 +77,12 @@ fun StoredButton(
     val shape = StoredTheme.shapes.medium
     val (background, content) =
         when {
-            !enabled && variant == ButtonVariant.Text -> Color.Transparent to c.disabledInk
+            !enabled && variant in TEXT_VARIANTS -> Color.Transparent to c.disabledInk
             !enabled -> c.field to c.disabledInk
             variant == ButtonVariant.Primary -> c.amber to c.ink
             variant == ButtonVariant.Dark -> c.ink to c.surface
             variant == ButtonVariant.Danger -> c.danger to c.surface
+            variant == ButtonVariant.DangerText -> Color.Transparent to c.danger
             else -> Color.Transparent to c.ink
         }
     val border =
@@ -142,12 +149,6 @@ fun StoredTextField(
     val c = StoredTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val (borderWidth, borderColor) =
-        when {
-            errorText != null -> 2.dp to c.danger
-            focused -> 2.dp to c.ink
-            else -> 1.dp to c.line
-        }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = StoredTheme.typography.fieldLabel, color = c.ink2)
         BasicTextField(
@@ -171,19 +172,7 @@ fun StoredTextField(
                     if (errorText != null) error(errorText)
                 },
             decorationBox = { inner ->
-                Row(
-                    modifier =
-                        Modifier
-                            .heightIn(min = StoredSpacing.buttonHeight)
-                            .clip(StoredTheme.shapes.field)
-                            .background(c.surface)
-                            .border(borderWidth, borderColor, StoredTheme.shapes.field)
-                            .padding(start = StoredSpacing.m, end = StoredSpacing.xxs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) { inner() }
-                    trailing?.invoke()
-                }
+                FieldFrame(focused, error = errorText != null, inner = inner, trailing = trailing)
             },
         )
         if (errorText != null) Text(errorText, style = StoredTheme.typography.caption, color = c.danger)

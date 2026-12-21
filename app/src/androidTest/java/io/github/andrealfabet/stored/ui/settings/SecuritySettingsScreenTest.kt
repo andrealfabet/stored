@@ -1,9 +1,5 @@
 package io.github.andrealfabet.stored.ui.settings
 
-import android.view.View
-import android.view.ViewGroup
-import android.view.WindowManager
-import android.view.inspector.WindowInspector
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
@@ -12,13 +8,13 @@ import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.fragment.app.FragmentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealfabet.stored.data.AutoLockTimeout
 import io.github.andrealfabet.stored.data.ClipboardClear
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.security.FakeBiometricGate
 import io.github.andrealfabet.stored.security.TestVault
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.secureDialogWindows
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -114,35 +110,13 @@ class SecuritySettingsScreenTest {
 
     // Task 13.3: confirmation dialog for the wipe option (REQ-7.2, REQ-7.3, REQ-9.5).
 
-    /** Window views of this process whose layout params say FLAG_SECURE and that hold a view filtering touches. */
-    private fun secureFilteringDialogWindows(): Int {
-        var found = 0
-        instrumentation.runOnMainSync {
-            found =
-                WindowInspector.getGlobalWindowViews().count { root ->
-                    val params = root.layoutParams as? WindowManager.LayoutParams
-                    params != null &&
-                        params.type == WindowManager.LayoutParams.TYPE_APPLICATION &&
-                        params.flags and WindowManager.LayoutParams.FLAG_SECURE != 0 &&
-                        filtersTouches(root)
-                }
-        }
-        return found
-    }
-
-    private fun filtersTouches(view: View): Boolean =
-        view.filterTouchesWhenObscured ||
-            (view is ViewGroup && (0 until view.childCount).any { filtersTouches(view.getChildAt(it)) })
-
-    private val instrumentation get() = InstrumentationRegistry.getInstrumentation()
-
     @Test
     fun wipeOptionNeedsConfirmationInASecureDialog() {
         show()
         compose.onNodeWithTag("settings_wipe_switch").performClick()
         compose.onNodeWithText("Hapus vault setelah 10 kali gagal?").assertExists()
         assertFalse("not saved while the dialog is open", prefs().wipeAfterTenEnabled)
-        val dialogs = secureFilteringDialogWindows()
+        val dialogs = secureDialogWindows(filteringTouches = true)
         assertEquals("REQ-7.2, REQ-7.3: secure dialog window filtering obscured touches", 1, dialogs)
 
         compose.onNodeWithTag("wipe_confirm").performClick()

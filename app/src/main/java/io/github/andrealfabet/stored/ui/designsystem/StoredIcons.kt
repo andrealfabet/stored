@@ -36,6 +36,13 @@ object StoredIcons {
             "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z",
             "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
         )
+    val EyeOff =
+        icon(
+            "EyeOff",
+            "M2.5 12S6 5 12 5s9.5 7 9.5 7-3.5 7-9.5 7S2.5 12 2.5 12z",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+            "M4 20L20 4",
+        )
     val Trash = icon("Trash", "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3")
     val Check = icon("Check", "M5 12.5l4.5 4.5L19 7.5")
     val Clock = icon("Clock", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 7v5l3 2")
