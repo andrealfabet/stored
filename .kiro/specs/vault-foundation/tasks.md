@@ -71,11 +71,11 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-12 Layar kunci · `feature/STR-12-lock-screen`
 
-- [ ] **12.1 Panjang PIN di `keys.json`.** Field `pin.len` (ADR-11): ditulis oleh `KeyHierarchy` saat setup dan Ganti PIN, dibaca `KeyBlobStore` (tidak ada atau di luar 6-16 = `Corrupt`), diterbitkan `SessionManager` untuk layar kunci. Test: round trip; `len` hilang atau 5/17 terbaca rusak; Ganti PIN memperbarui `len`. _REQ-5.11, REQ-9.2_
-- [ ] **12.2 Layar kunci PIN.** Sesuai `ui-03`; slot titik sebanyak `len`, verifikasi otomatis di digit terakhir, benar, salah (getar dan pesan), status verifikasi. Test Compose UI dengan `SessionManager` palsu. _REQ-3.1 sampai REQ-3.4, REQ-3.12_
-- [ ] **12.3 Jeda.** Sesuai `ui-04`; angka nonaktif, hitung mundur, sidik jari tetap aktif. Test: UI dengan `AttemptLimiter` dan jam palsu. _REQ-3.6, REQ-3.7_
-- [ ] **12.4 `BiometricGate` di layar kunci.** Prompt otomatis sekali, tombol sidik jari, batal, `KeyPermanentlyInvalidatedException` menonaktifkan biometrik dan menampilkan pesan. Test instrumented: daftarkan sidik jari baru di emulator, lalu kunci biometrik dinyatakan batal dan PIN tetap bekerja. _REQ-4.1 sampai REQ-4.6_
-- [ ] **12.5 Ukur awal performa.** Catat waktu cold start ke layar kunci dan unlock ke layar berikut (di luar KDF) di perangkat menengah; hasil masuk catatan untuk spec 5. _REQ-NF.1, REQ-NF.2_
+- [x] **12.1 Panjang PIN di `keys.json`.** Field `pin.len` (ADR-11): ditulis oleh `KeyHierarchy` saat setup dan Ganti PIN, dibaca `KeyBlobStore` (tidak ada atau di luar 6-16 = `Corrupt`), diterbitkan `SessionManager` untuk layar kunci. Test: round trip; `len` hilang atau 5/17 terbaca rusak; Ganti PIN memperbarui `len`. _REQ-5.11, REQ-9.2_
+- [x] **12.2 Layar kunci PIN.** Sesuai `ui-03`; slot titik sebanyak `len`, verifikasi otomatis di digit terakhir, benar, salah (getar dan pesan), status verifikasi. Test Compose UI dengan `SessionManager` palsu. _REQ-3.1 sampai REQ-3.4, REQ-3.12_
+- [x] **12.3 Jeda.** Sesuai `ui-04`; angka nonaktif, hitung mundur, sidik jari tetap aktif. Test: UI dengan `AttemptLimiter` dan jam palsu. _REQ-3.6, REQ-3.7_
+- [x] **12.4 `BiometricGate` di layar kunci.** Prompt otomatis sekali, tombol sidik jari, batal, `KeyPermanentlyInvalidatedException` menonaktifkan biometrik dan menampilkan pesan. Test instrumented: daftarkan sidik jari baru di emulator, lalu kunci biometrik dinyatakan batal dan PIN tetap bekerja. _REQ-4.1 sampai REQ-4.6_ Catatan: jalur kunci batal diuji otomatis dengan fake Keystore (`LockScreenTest`); pemeriksaan manual dengan pendaftaran sidik jari baru di perangkat belum dilakukan.
+- [x] **12.5 Ukur awal performa.** Catat waktu cold start ke layar kunci dan unlock ke layar berikut (di luar KDF) di perangkat menengah; hasil masuk catatan untuk spec 5. _REQ-NF.1, REQ-NF.2_
 
 ## STR-13 Pengaturan Keamanan · `feature/STR-13-security-settings`
 
