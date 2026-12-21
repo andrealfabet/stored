@@ -14,12 +14,13 @@ import org.junit.Test
 @OptIn(ExperimentalCoroutinesApi::class)
 class AutoLockObserverTest {
     private var locks = 0
+    private var screenOn = true
 
     private fun TestScope.observer(
         timeout: AutoLockTimeout,
         prefs: InMemorySecurityPrefs = InMemorySecurityPrefs(SecuritySettings(autoLockTimeout = timeout)),
         clock: () -> Long = { testScheduler.currentTime },
-    ) = AutoLockObserver({ locks++ }, prefs, backgroundScope, clock).also { runCurrent() }
+    ) = AutoLockObserver({ locks++ }, prefs, backgroundScope, clock, isInteractive = { screenOn }).also { runCurrent() }
 
     @Test
     fun immediateLocksOnBackground() =
@@ -95,6 +96,45 @@ class AutoLockObserverTest {
             prefs.update { it.copy(autoLockTimeout = AutoLockTimeout.IMMEDIATE) }
             runCurrent()
             o.onBackground()
+            assertEquals(1, locks)
+        }
+
+    // STR-16: leaving the foreground with the screen off locks at once (REQ-6.3, ADR-6).
+
+    @Test
+    fun backgroundWithScreenOffLocksAtOnceWhateverTheTimeout() =
+        runTest {
+            for (timeout in listOf(AutoLockTimeout.SECONDS_30, AutoLockTimeout.MINUTES_5)) {
+                locks = 0
+                screenOn = false
+                observer(timeout).onBackground()
+                assertEquals("timeout $timeout", 1, locks)
+                advanceTimeBy(timeout.millis + 1)
+                assertEquals("no second lock from a timer, timeout $timeout", 1, locks)
+            }
+        }
+
+    @Test
+    fun backgroundWithScreenOnStillWaitsForTheTimeout() =
+        runTest {
+            screenOn = true
+            val o = observer(AutoLockTimeout.SECONDS_30)
+            o.onBackground()
+            advanceTimeBy(29_000)
+            assertEquals(0, locks)
+            advanceTimeBy(1_001)
+            assertEquals(1, locks)
+        }
+
+    @Test
+    fun comingBackAfterAScreenOffLockDoesNotLockAgain() =
+        runTest {
+            screenOn = false
+            val o = observer(AutoLockTimeout.SECONDS_30)
+            o.onBackground()
+            screenOn = true
+            advanceTimeBy(120_000)
+            o.onForeground()
             assertEquals(1, locks)
         }
 }

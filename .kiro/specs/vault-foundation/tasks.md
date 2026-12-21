@@ -82,6 +82,14 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 - [ ] **13.2 Ganti PIN.** Alur PIN lama, PIN baru, ulangi; PIN lama salah dihitung sebagai percobaan gagal. Test: UI + integrasi dengan `KeyHierarchy` palsu. _REQ-9.2, REQ-9.3_
 - [ ] **13.3 Konfirmasi hapus vault.** `SecureAlertDialog` dengan peringatan data hilang permanen, `filterTouchesWhenObscured` pada tombol konfirmasi. Test: dialog aman dan pengaturan tersimpan hanya setelah konfirmasi. _REQ-7.3, REQ-9.5_
 
+## STR-16 Kunci saat layar mati · `feature/STR-16-screen-off-lock`
+
+Temuan saat instrumented test STR-12 di Infinix Note 50: `AutoLockObserverDeviceTest.screenOffLocks` gagal 5 dari 7
+kali karena `ACTION_SCREEN_OFF` dibuang untuk proses cached (requirements.md keputusan review 9, design.md ADR-6).
+
+- [ ] **16.1 Kunci saat `ON_STOP` dengan layar mati.** `AutoLockObserver` menerima `isInteractive` yang bisa disuntik (`PowerManager.isInteractive` di aplikasi); `ON_STOP` saat layar mati mengunci langsung, apa pun batasnya; layar menyala tetap memakai timer. Test JVM: `ON_STOP` dengan layar mati mengunci pada batas 30 detik dan 5 menit; layar menyala tidak mengunci sebelum batas; receiver tetap mengunci. _REQ-6.2, REQ-6.3_
+- [ ] **16.2 Test perangkat yang stabil.** `AutoLockObserverDeviceTest` menguji jalur yang dijanjikan: aplikasi di foreground (activity dibuka lewat `ActivityScenario`) lalu layar dimatikan, vault terkunci lewat broadcast atau `ON_STOP`; ditambah test `ON_STOP` setelah layar mati. Test: 10 kali berturut-turut lulus di Infinix Note 50. _REQ-6.3_
+
 ## Keterlacakan REQ ke task
 
 | REQ | Task |
@@ -91,7 +99,7 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 | REQ-3 | 7.4, 9.2, 9.4, 10.3, 12.1, 12.2 |
 | REQ-4 | 7.6, 12.3 |
 | REQ-5 | 6.1 sampai 6.4, 7.1 sampai 7.4, 8.1 sampai 8.3 |
-| REQ-6 | 9.1, 9.4, 9.6, 11.1 |
+| REQ-6 | 9.1, 9.4, 9.6, 11.1, 16.1, 16.2 |
 | REQ-7 | 10.3, 10.4, 11.1, 13.3 |
 | REQ-8 | 5.4, 5.5, 5.6 |
 | REQ-9 | 7.5, 7.6, 9.1, 9.2, 9.5, 13.1 sampai 13.3 |

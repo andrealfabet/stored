@@ -1,6 +1,7 @@
 package io.github.andrealfabet.stored.di
 
 import android.content.Context
+import android.os.PowerManager
 import android.os.SystemClock
 import dagger.Module
 import dagger.Provides
@@ -84,10 +85,14 @@ object VaultModule {
     @Provides
     @Singleton
     fun autoLockObserver(
+        @ApplicationContext context: Context,
         session: SessionManager,
         prefs: SecurityPrefs,
         @ApplicationScope scope: CoroutineScope,
-    ) = AutoLockObserver(session::lock, prefs, scope, SystemClock::elapsedRealtime)
+    ): AutoLockObserver {
+        val power = context.getSystemService(PowerManager::class.java)
+        return AutoLockObserver(session::lock, prefs, scope, SystemClock::elapsedRealtime, power::isInteractive)
+    }
 
     @Provides
     @Singleton

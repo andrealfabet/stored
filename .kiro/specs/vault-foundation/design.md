@@ -189,7 +189,12 @@ sequenceDiagram
   participant R as SCREEN_OFF receiver
   participant O as AutoLockObserver
   participant S as SessionManager
-  P->>O: ON_STOP (catat elapsedRealtime)
+  P->>O: ON_STOP
+  alt layar mati (isInteractive false) atau batas "Langsung"
+    O->>S: lock()
+  else
+    O->>O: catat elapsedRealtime, mulai timer batas
+  end
   P->>O: ON_START
   O->>S: lock() jika jeda background > batas
   R->>O: ACTION_SCREEN_OFF
@@ -198,7 +203,8 @@ sequenceDiagram
   S->>S: tutup database, state -> Locked
 ```
 
-Batas "Langsung" mengunci saat `ON_STOP`. Saat state menjadi `Locked`, `StoredRoot` mengganti seluruh graf navigasi dengan layar kunci, sehingga back stack dan ViewModel layar vault ikut dibuang (REQ-6.5, REQ-6.6).
+Batas "Langsung" mengunci saat `ON_STOP`, begitu juga `ON_STOP` yang terjadi saat layar sudah atau sedang mati
+(ADR-6). Broadcast `SCREEN_OFF` hanya bisa diandalkan selama aplikasi tidak cached. Saat state menjadi `Locked`, `StoredRoot` mengganti seluruh graf navigasi dengan layar kunci, sehingga back stack dan ViewModel layar vault ikut dibuang (REQ-6.5, REQ-6.6).
 
 ## 5. Model data dan skema Room
 
@@ -251,6 +257,13 @@ Skema versi 1 (REQ-5.8). Kolom password sudah disiapkan untuk spec 2; spec ini t
 
 - **Pilihan:** `BroadcastReceiver` untuk `ACTION_SCREEN_OFF` yang didaftarkan lewat `ContextCompat.registerReceiver(..., RECEIVER_NOT_EXPORTED)` selama proses hidup; ditambah `ProcessLifecycleOwner` untuk batas waktu background.
 - **Konsekuensi:** tidak perlu permission tambahan; receiver tidak diekspor (REQ-8.3).
+- **Revisi STR-16 (21 Des 2026):** di Android 14+ dan pada manajer daya vendor (terlihat di Infinix Note 50, Android 16:
+  `SKIPPED` dengan alasan "Hiber/broadcast restricted queue"), broadcast ini tidak sampai ke aplikasi yang sudah cached.
+  Karena itu `AutoLockObserver` juga mengunci saat `ON_STOP` bila `PowerManager.isInteractive` bernilai false. Ini
+  menutup kasus layar dimatikan saat Stored di foreground meskipun broadcast terlambat atau dibuang, karena proses
+  pindah ke `ON_STOP` setelah layar mati. Layar mati saat Stored sudah di background hanya dijamin oleh batas
+  REQ-6.2 (default 30 detik). Alternatif yang ditolak: heuristik tidur dalam (`elapsedRealtime` dibanding
+  `uptimeMillis`, tidak andal saat dicas) dan default "Langsung" (mengubah keputusan produk).
 
 ### ADR-7 Font dibundel
 
@@ -316,6 +329,9 @@ CI di GitHub Actions: build, unit test, ktlint, detekt, Android Lint, cek manife
 - **Wipe memori tidak sempurna di JVM:** `String` dan salinan internal (misalnya di library atau JIT) bisa tertinggal sampai di-GC. Karena itu rahasia dipegang sebagai `ByteArray`/`CharArray`, tetapi jaminan penuh tidak mungkin.
 - **Hitungan gagal bisa di-reset oleh root** (ADR-3). Perlindungan utamanya tetap Keystore (brute force hanya di perangkat) dan Argon2id.
 - **StrongBox tidak tersedia di semua perangkat;** fallback ke TEE tetap hardware-backed di perangkat yang lulus sertifikasi, tetapi lebih lemah terhadap serangan fisik.
+- **Layar mati saat Stored sudah di background** tidak selalu mengunci saat itu juga: Android 14+ dan manajer daya
+  vendor menahan atau membuang `ACTION_SCREEN_OFF` untuk aplikasi cached (ADR-6, revisi STR-16). Vault tetap terkunci
+  paling lambat pada batas kunci otomatis (REQ-6.2), dan langsung terkunci jika batasnya "Langsung".
 - **Lupa PIN = data hilang.** Tidak ada pemulihan; backup (spec 4) adalah satu-satunya jalan.
 
 ## 10. Struktur paket
