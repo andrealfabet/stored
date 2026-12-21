@@ -76,6 +76,17 @@ class SessionManagerTest {
         }
 
     @Test
+    fun pinLengthIsPublishedForTheLockScreen() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            assertNull("no vault yet", session.pinLength())
+            session.createVault(pin("48291375"))
+            session.lock()
+            assertEquals(8, session.pinLength())
+        }
+
+    @Test
     fun interruptedSetupIsCleanedOnNextStart() =
         runBlocking {
             // What a process killed before the marker leaves: keys.json without setupComplete, a database and keys.
@@ -146,9 +157,9 @@ class SessionManagerTest {
             val session = lockedVault()
             assertEquals(UnlockResult.WrongPin(2), session.unlockWithPin(pin("000000")))
             assertEquals(UnlockResult.WrongPin(1), session.unlockWithPin(pin("000000")))
-            assertEquals(UnlockResult.Cooldown(30_000), session.unlockWithPin(pin("000000")))
+            assertEquals(UnlockResult.Cooldown(30_000, 3), session.unlockWithPin(pin("000000")))
             // During the cooldown even the right PIN is not tried.
-            assertEquals(UnlockResult.Cooldown(30_000), session.unlockWithPin(pin()))
+            assertEquals(UnlockResult.Cooldown(30_000, 3), session.unlockWithPin(pin()))
             assertEquals(SessionState.Locked, session.state.value)
             clock.advance(30_000)
             assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))

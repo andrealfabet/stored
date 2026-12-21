@@ -71,10 +71,11 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 
 ## STR-12 Layar kunci · `feature/STR-12-lock-screen`
 
-- [ ] **12.1 Layar kunci PIN.** Sesuai `ui-03`; benar, salah (getar dan pesan), status verifikasi. Test Compose UI dengan `SessionManager` palsu. _REQ-3.1 sampai REQ-3.4_
-- [ ] **12.2 Jeda.** Sesuai `ui-04`; angka nonaktif, hitung mundur, sidik jari tetap aktif. Test: UI dengan `AttemptLimiter` dan jam palsu. _REQ-3.6, REQ-3.7_
-- [ ] **12.3 `BiometricGate` di layar kunci.** Prompt otomatis sekali, tombol sidik jari, batal, `KeyPermanentlyInvalidatedException` menonaktifkan biometrik dan menampilkan pesan. Test instrumented: daftarkan sidik jari baru di emulator, lalu kunci biometrik dinyatakan batal dan PIN tetap bekerja. _REQ-4.1 sampai REQ-4.6_
-- [ ] **12.4 Ukur awal performa.** Catat waktu cold start ke layar kunci dan unlock ke layar berikut (di luar KDF) di perangkat menengah; hasil masuk catatan untuk spec 5. _REQ-NF.1, REQ-NF.2_
+- [x] **12.1 Panjang PIN di `keys.json`.** Field `pin.len` (ADR-11): ditulis oleh `KeyHierarchy` saat setup dan Ganti PIN, dibaca `KeyBlobStore` (tidak ada atau di luar 6-16 = `Corrupt`), diterbitkan `SessionManager` untuk layar kunci. Test: round trip; `len` hilang atau 5/17 terbaca rusak; Ganti PIN memperbarui `len`. _REQ-5.11, REQ-9.2_
+- [x] **12.2 Layar kunci PIN.** Sesuai `ui-03`; slot titik sebanyak `len`, verifikasi otomatis di digit terakhir, benar, salah (getar dan pesan), status verifikasi. Test Compose UI dengan `SessionManager` palsu. _REQ-3.1 sampai REQ-3.4, REQ-3.12_
+- [x] **12.3 Jeda.** Sesuai `ui-04`; angka nonaktif, hitung mundur, sidik jari tetap aktif. Test: UI dengan `AttemptLimiter` dan jam palsu. _REQ-3.6, REQ-3.7_
+- [x] **12.4 `BiometricGate` di layar kunci.** Prompt otomatis sekali, tombol sidik jari, batal, `KeyPermanentlyInvalidatedException` menonaktifkan biometrik dan menampilkan pesan. Test instrumented: daftarkan sidik jari baru di emulator, lalu kunci biometrik dinyatakan batal dan PIN tetap bekerja. _REQ-4.1 sampai REQ-4.6_ Catatan: jalur kunci batal diuji otomatis dengan fake Keystore (`LockScreenTest`); pemeriksaan manual dengan pendaftaran sidik jari baru di perangkat belum dilakukan.
+- [x] **12.5 Ukur awal performa.** Catat waktu cold start ke layar kunci dan unlock ke layar berikut (di luar KDF) di perangkat menengah; hasil masuk catatan untuk spec 5. _REQ-NF.1, REQ-NF.2_
 
 ## STR-13 Pengaturan Keamanan · `feature/STR-13-security-settings`
 
@@ -88,12 +89,12 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 | --- | --- |
 | REQ-1 | 7.3, 7.4, 9.3, 10.3, 11.2 |
 | REQ-2 | 7.6, 11.3 |
-| REQ-3 | 7.4, 9.2, 9.4, 10.3, 12.1, 12.2 |
-| REQ-4 | 7.6, 12.3 |
-| REQ-5 | 6.1 sampai 6.4, 7.1 sampai 7.4, 8.1 sampai 8.3 |
+| REQ-3 | 7.4, 9.2, 9.4, 10.3, 12.2, 12.3 |
+| REQ-4 | 7.6, 12.4 |
+| REQ-5 | 6.1 sampai 6.4, 7.1 sampai 7.4, 8.1 sampai 8.3, 12.1 |
 | REQ-6 | 9.1, 9.4, 9.6, 11.1 |
 | REQ-7 | 10.3, 10.4, 11.1, 13.3 |
 | REQ-8 | 5.4, 5.5, 5.6 |
-| REQ-9 | 7.5, 7.6, 9.1, 9.2, 9.5, 13.1 sampai 13.3 |
+| REQ-9 | 7.5, 7.6, 9.1, 9.2, 9.5, 12.1, 13.1 sampai 13.3 |
 | REQ-10 | 10.1 sampai 10.3, 11.4, 13.1 |
-| REQ-NF | 5.1, 5.3, 5.7, 6.1, 6.2, 9.4, 12.4 |
+| REQ-NF | 5.1, 5.3, 5.7, 6.1, 6.2, 9.4, 12.5 |

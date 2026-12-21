@@ -33,8 +33,24 @@
     <string name="biometric_prompt_enable_title">Aktifkan sidik jari</string>
     <string name="action_cancel">Batal</string>
 
-    <!-- Lock screen (ui-03); the rest comes with task 12.1. -->
+    <!-- Lock screen (ui-03, REQ-3). -->
     <string name="locked_title">Stored terkunci</string>
+    <string name="lock_body_pin">Masukkan PIN</string>
+    <string name="lock_body_pin_or_biometric">Masukkan PIN atau gunakan sidik jari</string>
+    <string name="lock_biometric_prompt_title">Buka Stored</string>
+    <string name="lock_biometric_prompt_use_pin">Pakai PIN</string>
+    <string name="lock_biometric_changed">Sidik jari di perangkat berubah. Masukkan PIN, lalu aktifkan lagi di Pengaturan.</string>
+    <string name="lock_biometric_failed">Sidik jari tidak bisa dipakai saat ini. Masukkan PIN.</string>
+    <string name="lock_verifying">Memeriksa PIN…</string>
+    <plurals name="lock_wrong_pin">
+        <item quantity="one">PIN salah. %d percobaan lagi sebelum jeda.</item>
+        <item quantity="other">PIN salah. %d percobaan lagi sebelum jeda.</item>
+    </plurals>
+    <plurals name="lock_cooldown">
+        <item quantity="one">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+        <item quantity="other">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+    </plurals>
+    <string name="lock_unavailable">Vault tidak bisa dibuka di perangkat ini.</string>
 
     <!-- Empty vault (ui-05, REQ-10.2). -->
     <string name="vault_empty_title">Vault masih kosong</string>

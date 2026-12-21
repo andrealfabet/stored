@@ -49,7 +49,8 @@ class KeyHierarchyTest {
             created.pin.outer.ciphertext
                 .copyOf()
                 .also { it[5] = (it[5].toInt() xor 1).toByte() }
-        val damaged = PinBlob(created.pin.params, created.pin.salt, SealedBox(created.pin.outer.nonce, ct))
+        val outer = SealedBox(created.pin.outer.nonce, ct)
+        val damaged = PinBlob(created.pin.params, created.pin.salt, outer, created.pin.length)
         assertThrows(AuthenticationFailedException::class.java) { hierarchy.unlockWithPin(pin(), damaged) }
     }
 
@@ -97,6 +98,21 @@ class KeyHierarchyTest {
     }
 
     @Test
+    fun blobRecordsPinLength() {
+        assertEquals(6, hierarchy.createVault(pin("482913")).pin.length)
+        assertEquals(16, hierarchy.createVault(pin("1234567890123456")).pin.length)
+    }
+
+    @Test
+    fun pinOutsideSixToSixteenDigitsIsRejectedAndWiped() {
+        for (text in listOf("12345", "12345678901234567")) {
+            val typed = pin(text)
+            assertThrows(IllegalArgumentException::class.java) { hierarchy.createVault(typed) }
+            assertTrue(typed.all { it == '\u0000' })
+        }
+    }
+
+    @Test
     fun blobCarriesCalibratedParamsAndFreshSalt() {
         val a = hierarchy.createVault(pin())
         val b = hierarchy.createVault(pin())
@@ -120,6 +136,8 @@ class KeyHierarchyTest {
         val changed = counting.changePin(pin(), pin("90817263"), created.pin)
         assertEquals(2, calibrations)
         assertFalse(changed.salt.contentEquals(created.pin.salt))
+        assertEquals(6, created.pin.length)
+        assertEquals("REQ-5.11: Ganti PIN updates the stored length", 8, changed.length)
 
         val opened = counting.unlockWithPin(pin("90817263"), changed)
         assertArrayEquals(dbKeyBefore, opened.dbKey)
@@ -154,7 +172,7 @@ class KeyHierarchyTest {
     fun bioBlobDoesNotOpenThroughPinPath() {
         val created = hierarchy.createVault(pin())
         val bio = hierarchy.sealForBiometric(hierarchy.biometricEnrollCipher(), created.keys)
-        val swapped = PinBlob(created.pin.params, created.pin.salt, bio)
+        val swapped = PinBlob(created.pin.params, created.pin.salt, bio, created.pin.length)
         assertThrows(AuthenticationFailedException::class.java) { hierarchy.unlockWithPin(pin(), swapped) }
     }
 

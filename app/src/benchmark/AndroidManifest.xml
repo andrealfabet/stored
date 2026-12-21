@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+
+    <application>
+        <!-- Lets Perfetto and Macrobenchmark trace this non-debuggable build from the shell (task 12.5, spec 5). -->
+        <profileable android:shell="true" />
+    </application>
+</manifest>

@@ -28,8 +28,10 @@ class AndroidMonotonicClock(
 sealed interface AttemptStatus {
     data object Ready : AttemptStatus
 
+    /** [failedAttempts] is the wrong-PIN count that started it, for "PIN salah 5 kali" (ui-04). */
     data class Cooldown(
         val remainingMillis: Long,
+        val failedAttempts: Int,
     ) : AttemptStatus
 }
 
@@ -42,6 +44,7 @@ sealed interface FailureOutcome {
 
     data class Cooldown(
         val remainingMillis: Long,
+        val failedAttempts: Int,
     ) : FailureOutcome
 
     /** The wipe option is on and this was failure number [WIPE_AT]; the caller wipes the vault (REQ-9.6). */
@@ -80,7 +83,7 @@ class AttemptLimiter(
                 val current = rebased(stored)
                 val cooling = remaining(current)
                 if (cooling is AttemptStatus.Cooldown) {
-                    outcome = FailureOutcome.Cooldown(cooling.remainingMillis)
+                    outcome = FailureOutcome.Cooldown(cooling.remainingMillis, cooling.failedAttempts)
                     return@update current
                 }
                 val failed = current.failedAttempts + 1
@@ -92,7 +95,7 @@ class AttemptLimiter(
 
                     failed >= COOLDOWN_FROM -> {
                         val duration = cooldownFor(failed)
-                        outcome = FailureOutcome.Cooldown(duration)
+                        outcome = FailureOutcome.Cooldown(duration, failed)
                         current.copy(
                             failedAttempts = failed,
                             lockoutUntilElapsed = clock.elapsedRealtime() + duration,
@@ -129,7 +132,11 @@ class AttemptLimiter(
 
     private fun remaining(s: SecuritySettings): AttemptStatus {
         val left = s.lockoutUntilElapsed - clock.elapsedRealtime()
-        return if (s.lockoutUntilElapsed != 0L && left > 0) AttemptStatus.Cooldown(left) else AttemptStatus.Ready
+        return if (s.lockoutUntilElapsed != 0L && left > 0) {
+            AttemptStatus.Cooldown(left, s.failedAttempts)
+        } else {
+            AttemptStatus.Ready
+        }
     }
 
     companion object {

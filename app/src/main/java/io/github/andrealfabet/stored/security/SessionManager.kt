@@ -39,6 +39,7 @@ sealed interface UnlockResult {
 
     data class Cooldown(
         val remainingMillis: Long,
+        val failedAttempts: Int,
     ) : UnlockResult
 
     /** Failure number ten with the wipe option on: the vault is gone, the state is [SessionState.NoVault]. */
@@ -68,6 +69,7 @@ class SessionManager(
     private val storage: VaultStorage,
     private val limiter: AttemptLimiter,
     private val dispatchers: SessionDispatchers = SessionDispatchers(),
+    private val trace: PerfTrace = PerfTrace.None,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Locked)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -148,12 +150,16 @@ class SessionManager(
     private suspend fun unlockWithPinLocked(pin: CharArray): UnlockResult {
         if (_state.value == SessionState.Unlocked) return UnlockResult.Success
         val status = limiter.status()
-        if (status is AttemptStatus.Cooldown) return UnlockResult.Cooldown(status.remainingMillis)
+        if (status is AttemptStatus.Cooldown) {
+            return UnlockResult.Cooldown(status.remainingMillis, status.failedAttempts)
+        }
         val blob = completeBlob() ?: return UnlockResult.Unavailable
         val startedAt = generationNow()
         val opened =
             try {
-                withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) }
+                trace.section(TRACE_PIN_KDF) {
+                    withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) }
+                }
             } catch (e: WrongPinException) {
                 return onWrongPin()
             } catch (e: GeneralSecurityException) {
@@ -169,7 +175,7 @@ class SessionManager(
             }
 
             is FailureOutcome.Cooldown -> {
-                UnlockResult.Cooldown(outcome.remainingMillis)
+                UnlockResult.Cooldown(outcome.remainingMillis, outcome.failedAttempts)
             }
 
             FailureOutcome.WipeRequired -> {
@@ -177,6 +183,15 @@ class SessionManager(
                 UnlockResult.Wiped
             }
         }
+
+    /**
+     * Number of PIN digits, so the lock screen can verify on the last one (REQ-3.12, ADR-11). Null when there
+     * is no finished vault or keys.json is damaged; unlocking then reports [UnlockResult.Unavailable].
+     */
+    suspend fun pinLength(): Int? = completeBlob()?.pin?.length
+
+    /** Whether a PIN may be tried now, for the lock screen's cooldown on open and after it ends (REQ-3.7). */
+    suspend fun attemptStatus(): AttemptStatus = limiter.status()
 
     /** DECRYPT cipher for BiometricPrompt, or null when fingerprint unlock is off. Throws when invalidated. */
     suspend fun biometricUnlockCipher(): Cipher? = completeBlob()?.bio?.let(hierarchy::biometricUnlockCipher)
@@ -193,7 +208,9 @@ class SessionManager(
             val startedAt = generationNow()
             val opened =
                 try {
-                    withContext(dispatchers.crypto) { hierarchy.unlockWithBiometric(authenticatedCipher, bio) }
+                    trace.section(TRACE_BIO_UNWRAP) {
+                        withContext(dispatchers.crypto) { hierarchy.unlockWithBiometric(authenticatedCipher, bio) }
+                    }
                 } catch (e: GeneralSecurityException) {
                     return@withLock UnlockResult.Unavailable
                 }
@@ -258,8 +275,13 @@ class SessionManager(
         _state.value = SessionState.NoVault
     }
 
-    @Suppress("SwallowedException") // A database that will not open is reported as Unavailable.
     private suspend fun openSession(
+        opened: VaultKeys,
+        startedAt: Long,
+    ): UnlockResult = trace.section(TRACE_OPEN) { openSessionUntraced(opened, startedAt) }
+
+    @Suppress("SwallowedException") // A database that will not open is reported as Unavailable.
+    private suspend fun openSessionUntraced(
         opened: VaultKeys,
         startedAt: Long,
     ): UnlockResult {
@@ -306,4 +328,13 @@ class SessionManager(
 
     @VisibleForTesting
     internal fun openKeysForTest(): VaultKeys? = synchronized(guard) { keys }
+
+    companion object {
+        /** Keystore outer layer, Argon2id and the inner GCM open: the part REQ-NF.2 leaves out. */
+        const val TRACE_PIN_KDF = "stored.unlock.pinKdf"
+        const val TRACE_BIO_UNWRAP = "stored.unlock.bioUnwrap"
+
+        /** Database open, count reset and publishing Unlocked: inside the REQ-NF.2 budget. */
+        const val TRACE_OPEN = "stored.unlock.open"
+    }
 }

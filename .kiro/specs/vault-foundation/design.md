@@ -96,12 +96,17 @@ Disimpan di `noBackupFilesDir/vault/keys.json`. Ditulis atomik: isi baru ke `key
   "v": 1,
   "setupComplete": true,
   "pin": { "kdf": "argon2id", "m": 65536, "t": 3, "p": 1, "salt": "<b64 16 byte>",
-           "outerIv": "<b64 12>", "outer": "<b64>" },
+           "len": 6, "outerIv": "<b64 12>", "outer": "<b64>" },
   "bio": { "iv": "<b64 12>", "ct": "<b64>" }
 }
 ```
 
 `outer` adalah segel kunci Keystore `stored.pin.wrap` atas `innerNonce || inner`, dengan `inner` = VK disegel pinKey. Lapisan dalam tidak pernah ditulis sendiri ke disk, sehingga brute force PIN tetap butuh Keystore perangkat (STR-7, koreksi dari draf yang sempat mencantumkan `innerNonce`/`inner` sebagai field terpisah). `bio` tidak ada jika sidik jari tidak aktif. Tidak ada metadata vault (jumlah entri, title) di file ini.
+
+`len` adalah panjang PIN (6-16) untuk verifikasi otomatis di layar kunci (REQ-3.12, REQ-5.11, ADR-11). Ditulis saat
+setup dan setiap Ganti PIN bersama salt baru. Pembaca menolak `len` yang tidak ada atau di luar 6-16 sebagai
+`KeyBlobRead.Corrupt`. Field ini ditambahkan ke versi 1 tanpa menaikkan `v`, karena belum ada rilis yang menulis
+`keys.json` (`main` belum berisi kode fondasi); vault di instalasi debug lama terbaca rusak dan perlu Clear data.
 
 ## 4. Alur utama
 
@@ -276,13 +281,30 @@ Skema versi 1 (REQ-5.8). Kolom password sudah disiapkan untuk spec 2; spec ini t
 - **Pilihan:** build lokal dengan JDK 21 dan Android SDK yang sudah terpasang, dicoba saat bootstrap (task pertama). Jika `aapt2.exe` dari cache Gradle diblokir, arahkan `android.aapt2FromMavenOverride` ke `aapt2.exe` di `build-tools` SDK. Workflow GitHub Actions tetap disiapkan dengan `workflow_dispatch` dan artefak APK debug sebagai jalur cadangan.
 - **Konsekuensi:** task bootstrap mencatat hasil uji build lokal di README.
 
+### ADR-11 Verifikasi PIN otomatis dengan panjang PIN tersimpan
+
+- **Konteks:** artboard `ui-03` dan `ui-04` hanya berisi titik dan keypad, tanpa tombol kirim. PIN 6-16 digit dan
+  sebelumnya tidak ada data yang menyebut panjangnya, sehingga layar kunci tidak tahu kapan PIN selesai diketik.
+  Mencoba verifikasi di setiap digit mulai digit ke-6 tidak mungkin: setiap percobaan salah menambah hitungan gagal.
+- **Pilihan:** simpan panjang PIN sebagai `pin.len` di `keys.json`; layar kunci memverifikasi saat digit ke-`len`
+  masuk. Alternatif yang ditolak: tombol "Buka" seperti "Lanjut" di `ui-01` (mengubah desain yang disetujui, satu
+  ketukan tambahan), dan tombol Enter di keypad (mengubah `PinKeypad` dan tata letak `ui-03`/`ui-04`).
+- **Alasan:** sesuai desain yang disetujui (titik `ui-03` sudah menampilkan slot sebanyak panjang PIN) dan satu
+  ketukan lebih sedikit. `keys.json` ada di penyimpanan internal aplikasi, yang tidak terbaca malware tanpa root
+  (model ancaman 1) dan dikecualikan dari backup Android (REQ-8.2). Brute force tetap hanya bisa di perangkat,
+  karena lapisan luar butuh kunci Keystore, dan setiap tebakan memakan waktu Argon2id serta tunduk pada jeda.
+- **Konsekuensi:** siapa pun yang bisa membaca `keys.json` (root, ekstraksi fisik) mengetahui panjang PIN, sehingga
+  ruang tebakan menyusut dari semua panjang 6-16 menjadi satu panjang. Panjang juga terlihat dari jumlah slot titik di
+  layar. `len` tidak masuk AAD: mengubahnya hanya membuat verifikasi otomatis gagal (setara merusak file), tidak
+  melemahkan bungkus. Tercatat di bagian 9.
+
 ## 7. State UI
 
 | Layar | State |
 | --- | --- |
 | Buat PIN | `Entering(digits)`, `TooShort`, `Confirming(digits)`, `Mismatch`, `Creating` (proses, keypad diabaikan), `Failed(retry)` |
 | Sidik jari (onboarding) | `Offer`, `Prompting`, `Cancelled` -> lanjut, `Enabled` -> lanjut |
-| Layar kunci | `Idle(digitsCount)`, `Verifying` (keypad diabaikan), `WrongPin(attemptsLeftBeforeCooldown)`, `Cooldown(remainingSec)` (angka nonaktif, sidik jari tetap aktif), `BiometricPrompting`, `BiometricInvalidated` (pesan), `Wiped` -> onboarding |
+| Layar kunci | `Idle(digitsCount, pinLength)` (verifikasi otomatis saat `digitsCount == pinLength`, ADR-11), `Verifying` (keypad diabaikan), `WrongPin(attemptsLeftBeforeCooldown)`, `Cooldown(remainingSec)` (angka nonaktif, sidik jari tetap aktif), `BiometricPrompting`, `BiometricInvalidated` (pesan), `Wiped` -> onboarding |
 | Pengaturan Keamanan | `biometricEnabled`, `autoLockTimeout`, `wipeAfterTen`; dialog konfirmasi hapus vault (SecureAlertDialog); alur Ganti PIN: `OldPin` -> `NewPin` -> `ConfirmNewPin` -> `Rewrapping` -> `Done` |
 
 UiState tidak pernah memuat digit PIN sebagai `String`; digit disimpan sebagai `CharArray` di ViewModel dan di-wipe setelah dipakai atau saat ViewModel dibersihkan.
@@ -316,6 +338,9 @@ CI di GitHub Actions: build, unit test, ktlint, detekt, Android Lint, cek manife
 - **Wipe memori tidak sempurna di JVM:** `String` dan salinan internal (misalnya di library atau JIT) bisa tertinggal sampai di-GC. Karena itu rahasia dipegang sebagai `ByteArray`/`CharArray`, tetapi jaminan penuh tidak mungkin.
 - **Hitungan gagal bisa di-reset oleh root** (ADR-3). Perlindungan utamanya tetap Keystore (brute force hanya di perangkat) dan Argon2id.
 - **StrongBox tidak tersedia di semua perangkat;** fallback ke TEE tetap hardware-backed di perangkat yang lulus sertifikasi, tetapi lebih lemah terhadap serangan fisik.
+- **Panjang PIN tersimpan polos** di `keys.json` dan terlihat dari slot titik layar kunci (ADR-11). Penyerang dengan
+  root atau akses fisik ke file hanya perlu menebak PIN sepanjang itu; tebakan tetap harus lewat Keystore perangkat,
+  Argon2id, dan jeda.
 - **Lupa PIN = data hilang.** Tidak ada pemulihan; backup (spec 4) adalah satu-satunya jalan.
 
 ## 10. Struktur paket
