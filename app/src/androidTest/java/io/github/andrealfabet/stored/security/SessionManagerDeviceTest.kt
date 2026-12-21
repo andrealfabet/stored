@@ -6,6 +6,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.crypto.AndroidKeystoreKeys
 import io.github.andrealfabet.stored.crypto.Argon2Params
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
+import io.github.andrealfabet.stored.data.DataStoreListPrefs
 import io.github.andrealfabet.stored.data.DataStoreSecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlob
 import io.github.andrealfabet.stored.data.KeyBlobRead
@@ -13,6 +14,7 @@ import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
 import io.github.andrealfabet.stored.data.StoredDatabase
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -37,6 +39,7 @@ class SessionManagerDeviceTest {
     private val hierarchy = KeyHierarchy(keystore, calibrate = { Argon2Params(memoryKiB = 1024, iterations = 1) })
     private val blobDir = File(context.noBackupFilesDir, "vault-session-test")
     private val prefsFile = File(context.cacheDir, "session_test.preferences_pb")
+    private val listPrefsFile = File(context.cacheDir, "session_list_test.preferences_pb")
 
     // One DataStore per file per process: each test gets its own scope and closes it in tearDown.
     private lateinit var scope: CoroutineScope
@@ -58,6 +61,7 @@ class SessionManagerDeviceTest {
                 RoomVaultDatabaseFile(context, dbName),
                 keystore,
                 DataStoreSecurityPrefs.create(prefsFile, scope),
+                DataStoreListPrefs.create(listPrefsFile, scope),
             )
         runBlocking { storage.eraseAll() }
     }
@@ -67,6 +71,7 @@ class SessionManagerDeviceTest {
         runBlocking { storage.eraseAll() }
         scope.cancel()
         prefsFile.delete()
+        listPrefsFile.delete()
         blobDir.deleteRecursively()
     }
 
@@ -107,12 +112,60 @@ class SessionManagerDeviceTest {
         }
 
     @Test
+    fun softDeletedEntryIsPurgedOnLock() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            session.createVault(pin())
+            insertEntry(session, "gone", deleted = true)
+            insertEntry(session, "live", deleted = false)
+
+            session.lock()
+
+            assertEquals(UnlockResult.Success, session.unlockWithPin(pin()))
+            assertEquals(listOf("live"), entryIds(session))
+            assertEquals(listOf("live-v1"), versionIds(session))
+            session.lock()
+        }
+
+    private fun insertEntry(
+        session: SessionManager,
+        id: String,
+        deleted: Boolean,
+    ) {
+        val sql = session.database.openHelper.writableDatabase
+        sql.execSQL(
+            "INSERT INTO entries (id, current_version_id, sort_index, created_at, deleted_at) VALUES (?, ?, 0, 1, ?)",
+            arrayOf<Any?>(id, "$id-v1", if (deleted) 2L else null),
+        )
+        sql.execSQL(
+            "INSERT INTO entry_versions (id, entry_id, version_no, title, password_ct, password_nonce, created_at) " +
+                "VALUES (?, ?, 1, 'Email', x'01', x'000000000000000000000000', 1)",
+            arrayOf("$id-v1", id),
+        )
+    }
+
+    private fun entryIds(session: SessionManager) = ids(session, "SELECT id FROM entries ORDER BY id")
+
+    private fun versionIds(session: SessionManager) = ids(session, "SELECT id FROM entry_versions ORDER BY id")
+
+    private fun ids(
+        session: SessionManager,
+        query: String,
+    ): List<String> =
+        session.database.openHelper.writableDatabase.query(query).use { c ->
+            buildList { while (c.moveToNext()) add(c.getString(0)) }
+        }
+
+    @Test
     fun afterWipeNextStartIsOnboarding() =
         runBlocking {
             val session = newSession()
             session.start()
             session.createVault(pin())
+            storage.listPrefs.setSortMode(SortMode.MANUAL)
             session.wipeVault()
+            assertEquals(SortMode.DEFAULT, storage.listPrefs.currentSortMode())
             assertEquals(SessionState.NoVault, session.state.value)
 
             val restarted = newSession()

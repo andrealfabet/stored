@@ -323,8 +323,30 @@ class SessionManager(
                 if (_state.value == SessionState.Unlocked) _state.value = SessionState.Locked
                 pair
             }
+        closing?.let(::purgeQuietly)
         closing?.close()
         wiping?.wipe()
+    }
+
+    /**
+     * A copy of fieldKey for one encrypt or decrypt (spec 2 ADR-18), or null while locked. The copy stays whole
+     * even if [lock] zeroes the session's keys meanwhile; the caller zero-fills it when done.
+     */
+    fun fieldKeyCopy(): ByteArray? = synchronized(guard) { keys?.fieldKey?.copyOf() }
+
+    /**
+     * Entries still marked deleted are removed for good on lock and on every unlock (REQ-16.7, ADR-15). A failed
+     * purge never blocks locking or unlocking; whatever is left goes on the next unlock.
+     */
+    @Suppress("SwallowedException")
+    private fun purgeQuietly(db: OpenVaultDatabase) {
+        try {
+            db.purgeSoftDeleted()
+        } catch (
+            @Suppress("TooGenericExceptionCaught") e: Exception,
+        ) {
+            // Nothing to report: no data, title or id may reach a log (REQ-8.5).
+        }
     }
 
     /** Erases the database, keys.json, the Keystore keys and the prefs, then returns to onboarding (REQ-9.6). */
@@ -355,6 +377,8 @@ class SessionManager(
                 opened.wipe()
                 return UnlockResult.Unavailable
             }
+        // Covers a process that died inside an undo window: the database could not be opened before now.
+        withContext(dispatchers.io) { purgeQuietly(db) }
         limiter.reset()
         return if (publish(opened, db, startedAt)) UnlockResult.Success else UnlockResult.Unavailable
     }

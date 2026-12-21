@@ -11,6 +11,7 @@ import dagger.hilt.components.SingletonComponent
 import io.github.andrealfabet.stored.crypto.AndroidKeystoreKeys
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
 import io.github.andrealfabet.stored.crypto.KeystoreKeys
+import io.github.andrealfabet.stored.data.DataStoreListPrefs
 import io.github.andrealfabet.stored.data.DataStoreSecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
@@ -66,7 +67,13 @@ object VaultModule {
         @ApplicationContext context: Context,
         keystore: KeystoreKeys,
         prefs: SecurityPrefs,
-    ) = VaultStorage(KeyBlobStore.forContext(context), RoomVaultDatabaseFile(context), keystore, prefs)
+    ) = VaultStorage(
+        KeyBlobStore.forContext(context),
+        RoomVaultDatabaseFile(context),
+        keystore,
+        prefs,
+        DataStoreListPrefs.forContext(context),
+    )
 
     @Provides
     @Singleton

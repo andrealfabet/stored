@@ -1,0 +1,174 @@
+package io.github.andrealfabet.stored.data
+
+import io.github.andrealfabet.stored.crypto.EntryCipher
+import io.github.andrealfabet.stored.crypto.SealedBox
+import io.github.andrealfabet.stored.data.dao.EntryDao
+import io.github.andrealfabet.stored.data.dao.EntryRowProjection
+import io.github.andrealfabet.stored.data.entity.EntryEntity
+import io.github.andrealfabet.stored.data.entity.EntryVersionEntity
+import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.withContext
+import java.util.UUID
+
+/** The visible, non-secret fields of one version, already normalised by the caller (task 18.6). */
+data class EntryFields(
+    val title: String,
+    val url: String?,
+    val username: String?,
+)
+
+/** What the edit form shows about the current version, without the password (REQ-13.2, REQ-13.11). */
+data class CurrentVersionInfo(
+    val entryId: String,
+    val fields: EntryFields,
+    val versionNo: Int,
+    val changedAt: Long,
+)
+
+/**
+ * The version operations the use cases need (task 18.6), so they can be tested without Room.
+ * [EntryRepository] is the real one.
+ */
+interface EntryVersions {
+    suspend fun create(
+        fields: EntryFields,
+        password: CharArray,
+    ): String
+
+    suspend fun newVersion(
+        entryId: String,
+        fields: EntryFields,
+        password: CharArray,
+    ): Int
+
+    suspend fun currentInfo(entryId: String): CurrentVersionInfo?
+
+    suspend fun decryptCurrent(entryId: String): CharArray?
+}
+
+/** The vault is locked: there is no fieldKey to encrypt or decrypt with. */
+class VaultLockedException : IllegalStateException("Vault is locked")
+
+/**
+ * The only way into the entry tables (spec 2 design.md section 2). Lives in the vault branch, so it is dropped
+ * on lock together with the ViewModels that use it.
+ *
+ * Passwords: [create] and [newVersion] encrypt the caller's [CharArray] (the caller still owns and wipes it);
+ * [decryptCurrent] returns a fresh [CharArray] the caller must wipe. Each operation takes its own copy of fieldKey
+ * from [fieldKeyCopy] and zero-fills it when done (ADR-18).
+ */
+@Suppress("TooManyFunctions") // The single gateway to the entry tables: one function per operation.
+class EntryRepository(
+    private val dao: EntryDao,
+    private val fieldKeyCopy: () -> ByteArray?,
+    private val cipher: EntryCipher = EntryCipher(),
+    private val now: () -> Long = System::currentTimeMillis,
+    private val newId: () -> String = { UUID.randomUUID().toString() },
+    private val crypto: CoroutineDispatcher = Dispatchers.Default,
+) : EntryVersions {
+    /** Live entries as list rows, without any password column (REQ-11.4, REQ-11.6). */
+    fun observeRows(): Flow<List<EntryRowProjection>> = dao.observeRows()
+
+    fun observeLiveCount(): Flow<Int> = dao.observeLiveCount()
+
+    /** Creates an entry and its version 1, placed first in manual order. Returns the new entry id. */
+    override suspend fun create(
+        fields: EntryFields,
+        password: CharArray,
+    ): String {
+        val entryId = newId()
+        val versionId = newId()
+        val box = seal(entryId, versionId, password)
+        val at = now()
+        dao.insertNewOnTop(
+            EntryEntity(id = entryId, currentVersionId = versionId, createdAt = at),
+            version(entryId, versionId, fields, box, at),
+        )
+        return entryId
+    }
+
+    /** Appends a new version to a live entry; older versions are never touched. Returns its number. */
+    override suspend fun newVersion(
+        entryId: String,
+        fields: EntryFields,
+        password: CharArray,
+    ): Int {
+        val versionId = newId()
+        val box = seal(entryId, versionId, password)
+        // version_no is replaced inside the DAO transaction.
+        return dao.appendVersion(version(entryId, versionId, fields, box, now()))
+    }
+
+    /** Marks entries deleted; they leave the list but can still be restored (REQ-16.2, REQ-17.5). */
+    suspend fun softDelete(ids: List<String>): Int = dao.softDelete(ids, now())
+
+    /** Undo of [softDelete]; the entries come back where they were, with no new version (REQ-16.4). */
+    suspend fun restore(ids: List<String>): Int = dao.restore(ids)
+
+    /** Deletes for good those of [ids] still marked deleted (REQ-16.5, REQ-16.6). */
+    suspend fun purge(ids: List<String>): Int = dao.purge(ids)
+
+    /** Writes the manual order shown after a drag, in one transaction (REQ-18.6). Returns rows changed. */
+    suspend fun applyManualOrder(orderedIds: List<String>): Int = dao.applyManualOrder(orderedIds)
+
+    /** Snapshot of the manual order, for "Urungkan" after a first drag (REQ-18.7). */
+    suspend fun sortIndexes(): Map<String, Long> = dao.sortIndexes().associate { it.id to it.sortIndex }
+
+    /** Puts a [sortIndexes] snapshot back in one transaction. */
+    suspend fun restoreSortIndexes(snapshot: Map<String, Long>) = dao.setSortIndexes(snapshot)
+
+    /** Fields and version info of a live entry's current version, or null if there is none. */
+    override suspend fun currentInfo(entryId: String): CurrentVersionInfo? =
+        dao.currentVersion(entryId)?.let {
+            CurrentVersionInfo(it.entryId, EntryFields(it.title, it.url, it.username), it.versionNo, it.createdAt)
+        }
+
+    /**
+     * Decrypts the current password of a live entry (REQ-14.1). Returns null if the entry is gone; throws
+     * [io.github.andrealfabet.stored.crypto.AuthenticationFailedException] for a tampered value and
+     * [VaultLockedException] when locked.
+     */
+    override suspend fun decryptCurrent(entryId: String): CharArray? {
+        val current = dao.currentVersion(entryId) ?: return null
+        return withFieldKey { key ->
+            cipher.open(key, current.entryId, current.id, SealedBox(current.passwordNonce, current.passwordCt))
+        }
+    }
+
+    private suspend fun seal(
+        entryId: String,
+        versionId: String,
+        password: CharArray,
+    ): SealedBox = withFieldKey { key -> cipher.seal(key, entryId, versionId, password) }
+
+    private suspend fun <T> withFieldKey(block: (ByteArray) -> T): T =
+        withContext(crypto) {
+            val key = fieldKeyCopy() ?: throw VaultLockedException()
+            try {
+                block(key)
+            } finally {
+                key.fill(0)
+            }
+        }
+
+    /** A version row numbered 1; [EntryDao.appendVersion] renumbers it for later versions. */
+    private fun version(
+        entryId: String,
+        versionId: String,
+        fields: EntryFields,
+        box: SealedBox,
+        at: Long,
+    ) = EntryVersionEntity(
+        id = versionId,
+        entryId = entryId,
+        versionNo = 1,
+        title = fields.title,
+        url = fields.url,
+        username = fields.username,
+        passwordCt = box.ciphertext,
+        passwordNonce = box.nonce,
+        createdAt = at,
+    )
+}
