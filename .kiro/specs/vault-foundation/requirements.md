@@ -130,7 +130,7 @@ Setelah unlock, spec ini cukup menampilkan layar "Daftar kosong" (artboard `ui-0
 | --- | --- |
 | REQ-6.1 | WHILE sesi terbuka, THE SYSTEM SHALL menyimpan VK hanya di memori sebagai ByteArray. |
 | REQ-6.2 | WHEN aplikasi berada di background lebih lama dari batas kunci otomatis (Langsung, 30 detik, 1 menit, 5 menit; default 30 detik), THE SYSTEM SHALL mengunci vault. |
-| REQ-6.3 | WHEN layar perangkat mati, THE SYSTEM SHALL mengunci vault saat itu juga. |
+| REQ-6.3 | WHEN layar perangkat mati WHILE aplikasi di foreground, THE SYSTEM SHALL mengunci vault saat itu juga. WHEN aplikasi pindah ke background WHILE layar sudah atau sedang mati, THE SYSTEM SHALL mengunci vault saat itu juga, tanpa menunggu batas REQ-6.2. WHEN layar mati WHILE aplikasi sudah di background, THE SYSTEM SHALL mengunci vault paling lambat pada batas REQ-6.2 (lihat keputusan review 9). |
 | REQ-6.4 | WHEN proses aplikasi dimulai, THE SYSTEM SHALL memulai dalam keadaan terkunci. |
 | REQ-6.5 | WHEN vault dikunci, THE SYSTEM SHALL mengisi VK dan kunci turunan dengan nol, menutup database, membersihkan state UI yang memuat data vault, dan menampilkan layar kunci dengan back stack dikosongkan. |
 | REQ-6.6 | WHEN vault terbuka kembali setelah kunci otomatis, THE SYSTEM SHALL kembali ke layar setelah unlock, bukan ke layar terakhir sebelum terkunci. |
@@ -206,6 +206,12 @@ Semua asumsi draft dikonfirmasi pengguna pada 16 Des 2026, dengan satu revisi.
    panjang PIN bervariasi (6-16). Pengguna memilih menyimpan panjang PIN di `keys.json` dan memverifikasi otomatis
    saat digit terakhir masuk, bukan tombol "Buka" atau tombol Enter di keypad. Konsekuensi keamanannya dicatat di
    design.md ADR-11 dan bagian 9.
+9. **Kunci saat layar mati (REQ-6.3), STR-16, 21 Des 2026.** Pengujian di Infinix Note 50 (Android 16) menunjukkan
+   `ACTION_SCREEN_OFF` dibuang (`SKIPPED`, "Hiber/broadcast restricted queue") untuk aplikasi yang sudah cached di
+   background, sedangkan saat aplikasi di foreground broadcast sampai dalam sekitar 130 ms. Pengguna memilih: tetap
+   memakai broadcast, ditambah kunci saat `ON_STOP` bila `PowerManager.isInteractive` bernilai false. Layar mati saat
+   aplikasi sudah di background tidak lagi dijanjikan mengunci saat itu juga; jaminannya batas REQ-6.2. Rincian di
+   design.md ADR-6 dan bagian 9.
 
 Asumsi lain dari draft tetap berlaku:
 - Sidik jari tetap bisa dipakai saat jeda PIN (REQ-3.7), sesuai desain `ui-04`.
