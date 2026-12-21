@@ -67,6 +67,7 @@ fun VaultNavHost(services: VaultServices) {
             val state by vm.state.collectAsStateWithLifecycle()
             EntryListScreen(
                 state,
+                query = vm.query,
                 onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
                 onSettings = { nav.navigate(VaultRoutes.SETTINGS) },
             )

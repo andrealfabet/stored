@@ -1,5 +1,8 @@
 package io.github.andrealfabet.stored.ui.vault
 
+import androidx.compose.foundation.text.input.clearText
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.runtime.snapshots.Snapshot
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.Dispatchers
@@ -15,7 +18,7 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
-/** Task 21.1: list state from the projection flow and the sort mode (REQ-11.1, REQ-11.2, REQ-11.6). */
+/** Tasks 21.1 and 21.2: list state from the projection flow, the sort mode and the search (REQ-11, REQ-12). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EntryListViewModelTest {
     private val rows = MutableStateFlow<List<EntryRowProjection>?>(null)
@@ -39,6 +42,22 @@ class EntryListViewModelTest {
         sortIndex: Long = 0,
         changedAt: Long = 0,
     ) = EntryRowProjection(id, sortIndex, title, url = null, username = null, changedAt = changedAt)
+
+    private fun withLogin(
+        id: String,
+        title: String,
+        url: String? = null,
+        username: String? = null,
+    ) = EntryRowProjection(id, sortIndex = 0, title = title, url = url, username = username, changedAt = 0)
+
+    /** Types into the search field the way the IME does, then lets snapshotFlow see it. */
+    private fun search(
+        vm: EntryListViewModel,
+        text: String,
+    ) {
+        vm.query.setTextAndPlaceCursorAtEnd(text)
+        Snapshot.sendApplyNotifications()
+    }
 
     private fun titles(vm: EntryListViewModel) = (vm.state.value as EntryListUiState.Content).rows.map { it.title }
 
@@ -77,5 +96,71 @@ class EntryListViewModelTest {
         assertEquals(listOf("Bank", "GitHub"), titles(vm))
         rows.value = emptyList()
         assertEquals(EntryListUiState.Empty, vm.state.value)
+    }
+
+    @Test
+    fun searchMatchesTitleUrlOrUsernameIgnoringCase() {
+        val vm = newVm()
+        rows.value =
+            listOf(
+                withLogin("a", "GitHub", username = "dev.budi"),
+                withLogin("b", "Bank Utama", url = "https://bankutama.co.id"),
+                withLogin("c", "Email kantor", username = "BUDI@kantor.co.id"),
+                projection("d", "Netflix"),
+            )
+        search(vm, "github")
+        assertEquals(listOf("GitHub"), titles(vm))
+        search(vm, "BANKUTAMA")
+        assertEquals(listOf("Bank Utama"), titles(vm))
+        search(vm, "budi")
+        assertEquals(listOf("Email kantor", "GitHub"), titles(vm))
+    }
+
+    @Test
+    fun searchKeepsTheSortMode() {
+        val vm = newVm()
+        rows.value =
+            listOf(
+                projection("a", "Kantor lama", changedAt = 10),
+                projection("b", "Kantor baru", changedAt = 30),
+                projection("c", "Rumah", changedAt = 20),
+            )
+        search(vm, "kantor")
+        assertEquals(listOf("Kantor baru", "Kantor lama"), titles(vm))
+        mode.value = SortMode.RECENT
+        assertEquals(listOf("Kantor baru", "Kantor lama"), titles(vm))
+        mode.value = SortMode.ZA
+        assertEquals(listOf("Kantor lama", "Kantor baru"), titles(vm))
+    }
+
+    @Test
+    fun noMatchThenClearedShowsEverything() {
+        val vm = newVm()
+        rows.value = listOf(projection("a", "GitHub"), projection("b", "Bank"))
+        search(vm, "zzz")
+        assertEquals(EntryListUiState.NoMatch, vm.state.value)
+
+        vm.query.clearText()
+        Snapshot.sendApplyNotifications()
+        assertEquals(listOf("Bank", "GitHub"), titles(vm))
+    }
+
+    @Test
+    fun emptyVaultStaysEmptyWhileSearching() {
+        val vm = newVm()
+        rows.value = listOf(projection("a", "GitHub"))
+        search(vm, "git")
+        rows.value = emptyList()
+        assertEquals(EntryListUiState.Empty, vm.state.value)
+    }
+
+    @Test
+    fun searchFollowsChangesToTheRows() {
+        val vm = newVm()
+        rows.value = listOf(projection("a", "GitHub"))
+        search(vm, "bank")
+        assertEquals(EntryListUiState.NoMatch, vm.state.value)
+        rows.value = rows.value.orEmpty() + projection("b", "Bank Utama")
+        assertEquals(listOf("Bank Utama"), titles(vm))
     }
 }

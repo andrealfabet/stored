@@ -113,4 +113,8 @@
     <string name="editor_delete_failed">Entri belum terhapus. Coba lagi.</string>
     <string name="vault_add">Tambah</string>
     <string name="entry_no_username">Tanpa username</string>
+    <string name="search_label">Cari</string>
+    <string name="search_hint">Cari judul, URL, atau username</string>
+    <string name="search_clear">Kosongkan pencarian</string>
+    <string name="search_no_match">Tidak ada entri yang cocok</string>
 </resources>
