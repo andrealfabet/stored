@@ -8,6 +8,7 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.StoredRoot
@@ -27,6 +28,8 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var biometricGate: BiometricGate
 
+    @Inject lateinit var securityPrefs: SecurityPrefs
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
@@ -38,7 +41,7 @@ class MainActivity : FragmentActivity() {
                     state = state,
                     onboarding = { onFinished -> OnboardingFlow(session, biometricGate, onFinished) },
                     locked = { LockFlow(session, biometricGate) },
-                    unlocked = { VaultNavHost() },
+                    unlocked = { VaultNavHost(session, biometricGate, securityPrefs) },
                 )
             }
         }

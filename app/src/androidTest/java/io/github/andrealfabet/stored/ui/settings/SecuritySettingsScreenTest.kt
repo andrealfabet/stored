@@ -1,0 +1,106 @@
+package io.github.andrealfabet.stored.ui.settings
+
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.junit4.createAndroidComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.performClick
+import androidx.fragment.app.FragmentActivity
+import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.data.AutoLockTimeout
+import io.github.andrealfabet.stored.data.KeyBlobRead
+import io.github.andrealfabet.stored.security.FakeBiometricGate
+import io.github.andrealfabet.stored.security.TestVault
+import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
+import org.junit.Rule
+import org.junit.Test
+import org.junit.rules.TemporaryFolder
+import org.junit.runner.RunWith
+
+/** Task 13.1: ui-11 Security section over a real SessionManager and prefs (REQ-9.1, REQ-9.4, REQ-10.2). */
+@RunWith(AndroidJUnit4::class)
+class SecuritySettingsScreenTest {
+    @get:Rule(order = 0)
+    val tmp = TemporaryFolder()
+
+    @get:Rule(order = 1)
+    val compose = createAndroidComposeRule<FragmentActivity>()
+
+    private val gate = FakeBiometricGate()
+    private lateinit var vault: TestVault
+
+    private fun show() {
+        vault = TestVault(tmp.newFolder("vault"))
+        runBlocking {
+            vault.session.start()
+            vault.session.createVault("482913".toCharArray())
+            vault.prefs.update { it.copy(autoLockTimeout = AutoLockTimeout.MINUTE_1) }
+        }
+        compose.setContent {
+            StoredTheme { SecuritySettingsRoute(vault.session, gate, vault.prefs, onBack = {}, onChangePin = {}) }
+        }
+    }
+
+    private fun prefs() = runBlocking { vault.prefs.current() }
+
+    @Test
+    fun showsTheSecurityRowsWithStoredValues() {
+        show()
+        compose.onNodeWithText("Pengaturan").assertExists()
+        compose.onNodeWithText("KEAMANAN").assertExists()
+        compose.onNodeWithText("Ganti PIN").assertExists()
+        compose.onNodeWithText("1 menit").assertExists()
+        compose.onNodeWithTag("settings_biometric_switch").assertIsOff()
+        compose.onNodeWithTag("settings_wipe_switch").assertIsOff()
+        compose.onNodeWithText("Mati. Jika aktif, data hilang permanen.").assertExists()
+    }
+
+    @Test
+    fun autoLockChoiceIsSaved() {
+        show()
+        compose.onNodeWithTag("settings_auto_lock").performClick()
+        compose.onNodeWithTag("auto_lock_IMMEDIATE").performClick()
+        compose.waitUntil(5_000) { prefs().autoLockTimeout == AutoLockTimeout.IMMEDIATE }
+        compose.onNodeWithText("Langsung").assertExists()
+    }
+
+    @Test
+    fun fingerprintSwitchEnrolsAndDeletes() {
+        show()
+        compose.onNodeWithTag("settings_biometric_switch").performClick()
+        compose.waitUntil(5_000) { prefs().biometricEnabled }
+        compose.onNodeWithTag("settings_biometric_switch").assertIsOn()
+        assertNotNull((vault.blobs.read() as KeyBlobRead.Present).blob.bio)
+        assertEquals(1, gate.prompts)
+
+        compose.onNodeWithTag("settings_biometric_switch").performClick()
+        compose.waitUntil(5_000) { !prefs().biometricEnabled }
+        assertNull((vault.blobs.read() as KeyBlobRead.Present).blob.bio)
+    }
+
+    @Test
+    fun cancelledPromptLeavesFingerprintOff() {
+        gate.next = FakeBiometricGate.Outcome.Cancelled
+        show()
+        compose.onNodeWithTag("settings_biometric_switch").performClick()
+        compose.waitUntil(5_000) { gate.prompts == 1 }
+        compose.waitForIdle()
+        compose.onNodeWithTag("settings_biometric_switch").assertIsOff()
+        assertFalse(prefs().biometricEnabled)
+    }
+
+    @Test
+    fun wipeSwitchIsNotSavedWithoutConfirmation() {
+        show()
+        compose.onNodeWithTag("settings_wipe_switch").performClick()
+        compose.waitForIdle()
+        assertFalse("REQ-9.5", prefs().wipeAfterTenEnabled)
+        compose.onNodeWithTag("settings_wipe_switch").assertIsOff()
+    }
+}

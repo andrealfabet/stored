@@ -57,4 +57,20 @@
     <string name="vault_empty_body">Tambahkan entri pertama. Setelah itu, ketuk entri untuk menyalin password, ketuk dua kali untuk melihatnya, geser ke kiri untuk mengedit, dan geser ke kanan untuk menghapus.</string>
     <string name="vault_add_entry">Tambah entri</string>
     <string name="settings">Pengaturan</string>
+
+    <!-- Settings, Security section (ui-11, REQ-9). -->
+    <string name="action_back">Kembali</string>
+    <string name="settings_section_security">Keamanan</string>
+    <string name="settings_biometric">Buka dengan sidik jari</string>
+    <string name="settings_biometric_unavailable">Tidak ada sidik jari terdaftar di perangkat ini</string>
+    <string name="settings_change_pin">Ganti PIN</string>
+    <string name="settings_auto_lock">Kunci otomatis</string>
+    <string name="settings_auto_lock_hint">Saat di latar belakang</string>
+    <string name="auto_lock_immediate">Langsung</string>
+    <string name="auto_lock_30s">30 detik</string>
+    <string name="auto_lock_1m">1 menit</string>
+    <string name="auto_lock_5m">5 menit</string>
+    <string name="settings_wipe_after_ten">Hapus vault setelah 10 kali gagal</string>
+    <string name="settings_wipe_after_ten_off">Mati. Jika aktif, data hilang permanen.</string>
+    <string name="settings_wipe_after_ten_on">Aktif. Vault dihapus permanen setelah 10 kali PIN salah.</string>
 </resources>
