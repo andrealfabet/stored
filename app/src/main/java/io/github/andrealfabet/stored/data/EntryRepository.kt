@@ -27,6 +27,27 @@ data class CurrentVersionInfo(
     val changedAt: Long,
 )
 
+/**
+ * The version operations the use cases need (task 18.6), so they can be tested without Room.
+ * [EntryRepository] is the real one.
+ */
+interface EntryVersions {
+    suspend fun create(
+        fields: EntryFields,
+        password: CharArray,
+    ): String
+
+    suspend fun newVersion(
+        entryId: String,
+        fields: EntryFields,
+        password: CharArray,
+    ): Int
+
+    suspend fun currentInfo(entryId: String): CurrentVersionInfo?
+
+    suspend fun decryptCurrent(entryId: String): CharArray?
+}
+
 /** The vault is locked: there is no fieldKey to encrypt or decrypt with. */
 class VaultLockedException : IllegalStateException("Vault is locked")
 
@@ -46,14 +67,14 @@ class EntryRepository(
     private val now: () -> Long = System::currentTimeMillis,
     private val newId: () -> String = { UUID.randomUUID().toString() },
     private val crypto: CoroutineDispatcher = Dispatchers.Default,
-) {
+) : EntryVersions {
     /** Live entries as list rows, without any password column (REQ-11.4, REQ-11.6). */
     fun observeRows(): Flow<List<EntryRowProjection>> = dao.observeRows()
 
     fun observeLiveCount(): Flow<Int> = dao.observeLiveCount()
 
     /** Creates an entry and its version 1, placed first in manual order. Returns the new entry id. */
-    suspend fun create(
+    override suspend fun create(
         fields: EntryFields,
         password: CharArray,
     ): String {
@@ -69,7 +90,7 @@ class EntryRepository(
     }
 
     /** Appends a new version to a live entry; older versions are never touched. Returns its number. */
-    suspend fun newVersion(
+    override suspend fun newVersion(
         entryId: String,
         fields: EntryFields,
         password: CharArray,
@@ -99,7 +120,7 @@ class EntryRepository(
     suspend fun restoreSortIndexes(snapshot: Map<String, Long>) = dao.setSortIndexes(snapshot)
 
     /** Fields and version info of a live entry's current version, or null if there is none. */
-    suspend fun currentInfo(entryId: String): CurrentVersionInfo? =
+    override suspend fun currentInfo(entryId: String): CurrentVersionInfo? =
         dao.currentVersion(entryId)?.let {
             CurrentVersionInfo(it.entryId, EntryFields(it.title, it.url, it.username), it.versionNo, it.createdAt)
         }
@@ -109,7 +130,7 @@ class EntryRepository(
      * [io.github.andrealfabet.stored.crypto.AuthenticationFailedException] for a tampered value and
      * [VaultLockedException] when locked.
      */
-    suspend fun decryptCurrent(entryId: String): CharArray? {
+    override suspend fun decryptCurrent(entryId: String): CharArray? {
         val current = dao.currentVersion(entryId) ?: return null
         return withFieldKey { key ->
             cipher.open(key, current.entryId, current.id, SealedBox(current.passwordNonce, current.passwordCt))

@@ -1,0 +1,61 @@
+package io.github.andrealfabet.stored.data
+
+import io.github.andrealfabet.stored.crypto.AuthenticationFailedException
+
+/**
+ * [EntryVersions] in memory, for use case and ViewModel tests. Keeps every version (fields and a copy of the
+ * password) per entry, and counts writes. [tampered] ids fail decryption like a modified ciphertext would.
+ */
+class FakeEntryVersions : EntryVersions {
+    class Version(
+        val fields: EntryFields,
+        val password: CharArray,
+        val versionNo: Int,
+        val at: Long,
+    )
+
+    val versions = mutableMapOf<String, MutableList<Version>>()
+    val tampered = mutableSetOf<String>()
+    var locked = false
+    var writes = 0
+        private set
+
+    /** Every array [decryptCurrent] handed out, so tests can check the caller wiped it. */
+    val handedOut = mutableListOf<CharArray>()
+
+    private var nextId = 1
+    private var clock = 1_000L
+
+    override suspend fun create(
+        fields: EntryFields,
+        password: CharArray,
+    ): String {
+        if (locked) throw VaultLockedException()
+        val id = "entry-${nextId++}"
+        versions[id] = mutableListOf(Version(fields, password.copyOf(), 1, clock++))
+        writes++
+        return id
+    }
+
+    override suspend fun newVersion(
+        entryId: String,
+        fields: EntryFields,
+        password: CharArray,
+    ): Int {
+        if (locked) throw VaultLockedException()
+        val list = checkNotNull(versions[entryId]) { "No such live entry" }
+        val no = list.last().versionNo + 1
+        list += Version(fields, password.copyOf(), no, clock++)
+        writes++
+        return no
+    }
+
+    override suspend fun currentInfo(entryId: String): CurrentVersionInfo? =
+        versions[entryId]?.last()?.let { CurrentVersionInfo(entryId, it.fields, it.versionNo, it.at) }
+
+    override suspend fun decryptCurrent(entryId: String): CharArray? {
+        if (locked) throw VaultLockedException()
+        if (entryId in tampered) throw AuthenticationFailedException()
+        return versions[entryId]?.last()?.password?.copyOf()?.also { handedOut += it }
+    }
+}
