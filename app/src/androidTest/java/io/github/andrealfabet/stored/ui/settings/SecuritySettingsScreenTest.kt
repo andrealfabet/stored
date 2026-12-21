@@ -14,6 +14,7 @@ import androidx.fragment.app.FragmentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealfabet.stored.data.AutoLockTimeout
+import io.github.andrealfabet.stored.data.ClipboardClear
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.security.FakeBiometricGate
 import io.github.andrealfabet.stored.security.TestVault
@@ -64,6 +65,17 @@ class SecuritySettingsScreenTest {
         compose.onNodeWithTag("settings_biometric_switch").assertIsOff()
         compose.onNodeWithTag("settings_wipe_switch").assertIsOff()
         compose.onNodeWithText("Mati. Jika aktif, data hilang permanen.").assertExists()
+    }
+
+    @Test
+    fun clipboardClearChoiceIsShownAndSaved() {
+        show()
+        compose.onNodeWithText("Hapus clipboard").assertExists()
+        compose.onNodeWithText("Setelah password disalin").assertExists()
+        compose.onNodeWithTag("settings_clipboard_clear").performClick()
+        compose.onNodeWithTag("clipboard_clear_SECONDS_15").performClick()
+        compose.waitUntil(5_000) { prefs().clipboardClear == ClipboardClear.SECONDS_15 }
+        compose.onNodeWithText("15 detik").assertExists()
     }
 
     @Test

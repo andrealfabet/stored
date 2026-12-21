@@ -20,9 +20,12 @@ import io.github.andrealfabet.stored.data.VaultStorage
 import io.github.andrealfabet.stored.security.AndroidBiometricGate
 import io.github.andrealfabet.stored.security.AndroidMonotonicClock
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
+import io.github.andrealfabet.stored.security.AndroidSystemClipboard
 import io.github.andrealfabet.stored.security.AttemptLimiter
 import io.github.andrealfabet.stored.security.AutoLockObserver
 import io.github.andrealfabet.stored.security.BiometricGate
+import io.github.andrealfabet.stored.security.ClipboardGuard
+import io.github.andrealfabet.stored.security.PrefsPendingClipStore
 import io.github.andrealfabet.stored.security.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -101,6 +104,19 @@ object VaultModule {
         val power = context.getSystemService(PowerManager::class.java)
         return AutoLockObserver(session::lock, prefs, scope, SystemClock::elapsedRealtime, power::isInteractive)
     }
+
+    @Provides
+    @Singleton
+    fun clipboardGuard(
+        @ApplicationContext context: Context,
+        prefs: SecurityPrefs,
+        @ApplicationScope scope: CoroutineScope,
+    ) = ClipboardGuard(
+        clipboard = AndroidSystemClipboard(context),
+        scope = scope,
+        clearAfterMillis = { prefs.current().clipboardClear.millis },
+        pending = PrefsPendingClipStore(prefs),
+    )
 
     @Provides
     @Singleton

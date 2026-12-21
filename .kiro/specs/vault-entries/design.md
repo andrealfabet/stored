@@ -295,6 +295,20 @@ Token clip bukan rahasia: tanpa akses clipboard ia tidak berarti apa-apa, dan is
   dari background di API 29+ **belum terverifikasi dari dokumentasi resmi**; task pertama clipboard adalah spike
   instrumented di emulator API 29 dan 36. Bila ternyata ditolak, fallback-nya `setPrimaryClip` dengan clip kosong
   bertanda sensitif, dan hasil spike dicatat di sini sebelum lanjut.
+- **Hasil spike (task 19.1, 21 Des 2026):** `ClipboardBackgroundSpikeTest` menyalin clip bertanda sensitif saat
+  Stored berfokus, membuka aplikasi Settings, lalu dari background memanggil `clearPrimaryClip()` (test 1) atau
+  `setPrimaryClip` dengan clip kosong bertanda sensitif (test 2), dan membaca ulang setelah Stored berfokus lagi.
+
+  | Perangkat | API | `clearPrimaryClip()` dari background | Clip kosong dari background | Baca dari background |
+  | --- | --- | --- | --- | --- |
+  | Infinix X6855 (fisik) | 36 | berhasil, clipboard kosong | berhasil | ditolak ("Denying clipboard access ... not in focus") |
+  | Emulator Pixel_10 | 37 | berhasil, clipboard kosong | berhasil | ditolak |
+  | Emulator API 29 | 29 | belum diuji: image API 29 belum terpasang di mesin lokal | belum diuji | belum diuji |
+
+  Kesimpulan: `clearPrimaryClip()` dipakai sebagai jalur utama; fallback tidak diperlukan di API 36 dan 37. Baris
+  "Baca dari background" memastikan test benar-benar berjalan tanpa fokus. Test ini tetap di suite instrumented,
+  sehingga API 29 ikut diuji oleh CI pada PR ke `release/*` dan `main` (matriks emulator API 29 dan terbaru), atau
+  lebih awal bila image API 29 dipasang secara lokal.
 - **Alternatif yang ditolak saat review:** di background tidak menghapus, dan menghapus segera saat Stored kembali ke
   foreground bila token masih cocok. REQ-19.2 lalu harus diubah menjadi "saat Stored di foreground atau terkunci".
 
@@ -426,4 +440,5 @@ API yang dipakai dan sumbernya (dicek 21 Des 2026):
 | `java.text.Collator` | Urut A-Z (ADR-17) | docs.oracle.com/javase/8/docs/api/java/text/Collator.html (tersedia di Android sejak API 1) |
 
 Yang belum terverifikasi dari sumber resmi dan diuji di task: `clearPrimaryClip()` dari aplikasi di background di
-API 29+ (ADR-14), dan efek nyata flag personalized learning di Gboard (ADR-16).
+API 29+ (ADR-14; terverifikasi di API 36 dan 37 oleh task 19.1, API 29 menyusul), dan efek nyata flag
+personalized learning di Gboard (ADR-16).

@@ -37,6 +37,22 @@ enum class AutoLockTimeout(
     }
 }
 
+private const val SECONDS_15_MILLIS = 15_000L
+
+/** "Hapus clipboard" choices (REQ-19.2, REQ-19.6). */
+enum class ClipboardClear(
+    val millis: Long,
+) {
+    SECONDS_15(SECONDS_15_MILLIS),
+    SECONDS_30(SECONDS_30_MILLIS),
+    SECONDS_60(MINUTE_MILLIS),
+    ;
+
+    companion object {
+        val DEFAULT = SECONDS_30
+    }
+}
+
 /**
  * Non-secret security values (design.md section 5). Nothing here helps to open the vault: no PIN, no key,
  * no vault metadata. The defaults are the ones REQ-6.2, REQ-9.4 and REQ-9.5 name.
@@ -50,6 +66,13 @@ data class SecuritySettings(
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
     val wipeAfterTenEnabled: Boolean = false,
     val biometricEnabled: Boolean = false,
+    val clipboardClear: ClipboardClear = ClipboardClear.DEFAULT,
+    /**
+     * Stored's clip still waiting to be cleared (task 19.3): its random token and the wall-clock time it is due.
+     * Lets a new process clear a clip the previous one left behind. The token is not a secret.
+     */
+    val pendingClipToken: String? = null,
+    val pendingClipDeadline: Long = 0,
 )
 
 /** Storage for [SecuritySettings]. Abstracted so the attempt and session logic runs in JVM tests. */
@@ -81,6 +104,10 @@ class DataStoreSecurityPrefs(
             prefs[AUTO_LOCK] = result.autoLockTimeout.name
             prefs[WIPE_AFTER_TEN] = result.wipeAfterTenEnabled
             prefs[BIOMETRIC] = result.biometricEnabled
+            prefs[CLIPBOARD_CLEAR] = result.clipboardClear.name
+            val token = result.pendingClipToken
+            if (token == null) prefs.remove(PENDING_CLIP_TOKEN) else prefs[PENDING_CLIP_TOKEN] = token
+            prefs[PENDING_CLIP_DEADLINE] = result.pendingClipDeadline
         }
         return result
     }
@@ -100,6 +127,11 @@ class DataStoreSecurityPrefs(
                     ?: defaults.autoLockTimeout,
             wipeAfterTenEnabled = prefs[WIPE_AFTER_TEN] ?: defaults.wipeAfterTenEnabled,
             biometricEnabled = prefs[BIOMETRIC] ?: defaults.biometricEnabled,
+            clipboardClear =
+                prefs[CLIPBOARD_CLEAR]?.let { name -> ClipboardClear.entries.firstOrNull { it.name == name } }
+                    ?: defaults.clipboardClear,
+            pendingClipToken = prefs[PENDING_CLIP_TOKEN],
+            pendingClipDeadline = prefs[PENDING_CLIP_DEADLINE] ?: defaults.pendingClipDeadline,
         )
     }
 
@@ -112,6 +144,9 @@ class DataStoreSecurityPrefs(
         private val AUTO_LOCK = stringPreferencesKey("autoLockTimeout")
         private val WIPE_AFTER_TEN = booleanPreferencesKey("wipeAfterTenEnabled")
         private val BIOMETRIC = booleanPreferencesKey("biometricEnabled")
+        private val CLIPBOARD_CLEAR = stringPreferencesKey("clipboardClear")
+        private val PENDING_CLIP_TOKEN = stringPreferencesKey("pendingClipToken")
+        private val PENDING_CLIP_DEADLINE = longPreferencesKey("pendingClipDeadline")
 
         /** Exactly one instance per file may exist in a process; the app container owns it. */
         fun create(

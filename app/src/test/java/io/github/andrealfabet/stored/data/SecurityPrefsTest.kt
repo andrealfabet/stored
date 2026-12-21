@@ -32,6 +32,9 @@ class SecurityPrefsTest {
             assertEquals(30_000L, s.autoLockTimeout.millis)
             assertFalse(s.wipeAfterTenEnabled)
             assertFalse(s.biometricEnabled)
+            assertEquals(ClipboardClear.SECONDS_30, s.clipboardClear)
+            assertEquals(30_000L, s.clipboardClear.millis)
+            assertEquals(null, s.pendingClipToken)
             assertEquals(0, s.failedAttempts)
             assertEquals(0L, s.lockoutUntilElapsed)
         }
@@ -50,6 +53,9 @@ class SecurityPrefsTest {
                         autoLockTimeout = AutoLockTimeout.MINUTES_5,
                         wipeAfterTenEnabled = true,
                         biometricEnabled = true,
+                        clipboardClear = ClipboardClear.SECONDS_60,
+                        pendingClipToken = "abc",
+                        pendingClipDeadline = 99,
                     )
                 }
             }
