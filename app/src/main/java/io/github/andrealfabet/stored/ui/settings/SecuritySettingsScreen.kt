@@ -34,10 +34,14 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.data.AutoLockTimeout
+import io.github.andrealfabet.stored.ui.designsystem.ButtonVariant
+import io.github.andrealfabet.stored.ui.designsystem.FilterTouchesWhenObscured
+import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredSwitch
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.designsystem.secure.SecureAlertDialog
 import io.github.andrealfabet.stored.ui.designsystem.secure.SecureBottomSheet
 
 /**
@@ -85,6 +89,37 @@ fun SecuritySettingsScreen(
         SecurityCard(state, actions, onChangePin)
     }
     if (state.autoLockSheetOpen) AutoLockSheet(state.autoLockTimeout, actions)
+    if (state.wipeConfirmationPending) WipeAfterTenDialog(actions)
+}
+
+/**
+ * Confirmation before the wipe option goes on (REQ-9.5): a secure dialog (REQ-7.2) whose window drops touches
+ * that arrive through another app's overlay, so a tapjacking overlay cannot press "Aktifkan" (REQ-7.3).
+ */
+@Composable
+private fun WipeAfterTenDialog(actions: SecuritySettingsActions) {
+    SecureAlertDialog(
+        onDismissRequest = actions::onWipeAfterTenCancel,
+        icon = { Icon(StoredIcons.Warning, contentDescription = null, tint = StoredTheme.colors.danger) },
+        title = { Text(stringResource(R.string.wipe_after_ten_confirm_title), style = StoredTheme.typography.heading) },
+        text = { Text(stringResource(R.string.wipe_after_ten_confirm_body), style = StoredTheme.typography.body) },
+        confirmButton = {
+            FilterTouchesWhenObscured()
+            StoredButton(
+                text = stringResource(R.string.wipe_after_ten_confirm_action),
+                onClick = actions::onWipeAfterTenConfirm,
+                variant = ButtonVariant.Danger,
+                modifier = Modifier.testTag("wipe_confirm"),
+            )
+        },
+        dismissButton = {
+            StoredButton(
+                text = stringResource(R.string.action_cancel),
+                onClick = actions::onWipeAfterTenCancel,
+                variant = ButtonVariant.Text,
+            )
+        },
+    )
 }
 
 @Composable

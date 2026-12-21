@@ -130,4 +130,27 @@ class SecuritySettingsViewModelTest {
         vm.onWipeAfterTenChange(false)
         assertFalse(current().wipeAfterTenEnabled)
     }
+
+    // Task 13.3: the wipe option is saved only after confirmation (REQ-9.5).
+
+    @Test
+    fun confirmSavesTheWipeOption() {
+        val vm = newVm()
+        vm.onWipeAfterTenChange(true)
+        vm.onWipeAfterTenConfirm()
+        assertFalse(vm.state.value.wipeConfirmationPending)
+        assertTrue(current().wipeAfterTenEnabled)
+        assertTrue(vm.state.value.wipeAfterTenEnabled)
+    }
+
+    @Test
+    fun cancelLeavesTheWipeOptionOff() {
+        val vm = newVm()
+        vm.onWipeAfterTenChange(true)
+        vm.onWipeAfterTenCancel()
+        assertFalse(vm.state.value.wipeConfirmationPending)
+        assertFalse(current().wipeAfterTenEnabled)
+        vm.onWipeAfterTenConfirm()
+        assertFalse("confirm without a pending dialog does nothing", current().wipeAfterTenEnabled)
+    }
 }

@@ -72,6 +72,9 @@
     <string name="auto_lock_5m">5 menit</string>
     <string name="settings_wipe_after_ten">Hapus vault setelah 10 kali gagal</string>
     <string name="settings_wipe_after_ten_off">Mati. Jika aktif, data hilang permanen.</string>
+    <string name="wipe_after_ten_confirm_title">Hapus vault setelah 10 kali gagal?</string>
+    <string name="wipe_after_ten_confirm_body">Jika PIN salah 10 kali berturut-turut, semua entri, riwayat, dan kunci Stored di perangkat ini dihapus permanen. Data tidak bisa dipulihkan, kecuali dari file backup.</string>
+    <string name="wipe_after_ten_confirm_action">Aktifkan</string>
     <string name="change_pin_old_title">PIN lama</string>
     <string name="change_pin_old_body">Masukkan PIN yang dipakai sekarang.</string>
     <string name="change_pin_new_title">PIN baru</string>

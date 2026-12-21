@@ -23,7 +23,7 @@ data class SecuritySettingsUiState(
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
     val autoLockSheetOpen: Boolean = false,
     val wipeAfterTenEnabled: Boolean = false,
-    /** Turning the wipe option on waits for the confirmation of task 13.3 (REQ-9.5); nothing is saved before. */
+    /** Turning the wipe option on shows the confirmation dialog (REQ-9.5); nothing is saved before "Aktifkan". */
     val wipeConfirmationPending: Boolean = false,
 ) {
     val biometricSwitchEnabled: Boolean get() = !biometricBusy && (biometricAvailable || biometricEnabled)
@@ -40,6 +40,10 @@ interface SecuritySettingsActions {
     fun onAutoLockChosen(timeout: AutoLockTimeout)
 
     fun onWipeAfterTenChange(on: Boolean)
+
+    fun onWipeAfterTenConfirm()
+
+    fun onWipeAfterTenCancel()
 }
 
 /**
@@ -101,7 +105,7 @@ class SecuritySettingsViewModel(
         viewModelScope.launch { update { it.copy(autoLockTimeout = timeout) } }
     }
 
-    /** Off is saved at once; on asks for confirmation first (REQ-9.5, task 13.3). */
+    /** Off is saved at once; on asks for confirmation first (REQ-9.5). */
     override fun onWipeAfterTenChange(on: Boolean) {
         if (on) {
             _state.update { it.copy(wipeConfirmationPending = true) }
@@ -109,4 +113,12 @@ class SecuritySettingsViewModel(
             viewModelScope.launch { update { it.copy(wipeAfterTenEnabled = false) } }
         }
     }
+
+    override fun onWipeAfterTenConfirm() {
+        if (!_state.value.wipeConfirmationPending) return
+        _state.update { it.copy(wipeConfirmationPending = false) }
+        viewModelScope.launch { update { it.copy(wipeAfterTenEnabled = true) } }
+    }
+
+    override fun onWipeAfterTenCancel() = _state.update { it.copy(wipeConfirmationPending = false) }
 }
