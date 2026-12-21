@@ -38,6 +38,7 @@ class VaultLockedException : IllegalStateException("Vault is locked")
  * [decryptCurrent] returns a fresh [CharArray] the caller must wipe. Each operation takes its own copy of fieldKey
  * from [fieldKeyCopy] and zero-fills it when done (ADR-18).
  */
+@Suppress("TooManyFunctions") // The single gateway to the entry tables: one function per operation.
 class EntryRepository(
     private val dao: EntryDao,
     private val fieldKeyCopy: () -> ByteArray?,
@@ -78,6 +79,24 @@ class EntryRepository(
         // version_no is replaced inside the DAO transaction.
         return dao.appendVersion(version(entryId, versionId, fields, box, now()))
     }
+
+    /** Marks entries deleted; they leave the list but can still be restored (REQ-16.2, REQ-17.5). */
+    suspend fun softDelete(ids: List<String>): Int = dao.softDelete(ids, now())
+
+    /** Undo of [softDelete]; the entries come back where they were, with no new version (REQ-16.4). */
+    suspend fun restore(ids: List<String>): Int = dao.restore(ids)
+
+    /** Deletes for good those of [ids] still marked deleted (REQ-16.5, REQ-16.6). */
+    suspend fun purge(ids: List<String>): Int = dao.purge(ids)
+
+    /** Writes the manual order shown after a drag, in one transaction (REQ-18.6). Returns rows changed. */
+    suspend fun applyManualOrder(orderedIds: List<String>): Int = dao.applyManualOrder(orderedIds)
+
+    /** Snapshot of the manual order, for "Urungkan" after a first drag (REQ-18.7). */
+    suspend fun sortIndexes(): Map<String, Long> = dao.sortIndexes().associate { it.id to it.sortIndex }
+
+    /** Puts a [sortIndexes] snapshot back in one transaction. */
+    suspend fun restoreSortIndexes(snapshot: Map<String, Long>) = dao.setSortIndexes(snapshot)
 
     /** Fields and version info of a live entry's current version, or null if there is none. */
     suspend fun currentInfo(entryId: String): CurrentVersionInfo? =

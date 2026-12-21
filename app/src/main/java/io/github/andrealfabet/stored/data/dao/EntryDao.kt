@@ -22,6 +22,11 @@ data class EntryRowProjection(
     @ColumnInfo(name = "changed_at") val changedAt: Long,
 )
 
+data class SortIndexRow(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "sort_index") val sortIndex: Long,
+)
+
 @Dao
 @Suppress("TooManyFunctions") // Room maps one query to one function; spec 2 needs one per list operation.
 interface EntryDao {
@@ -98,6 +103,78 @@ interface EntryDao {
         entryId: String,
         versionId: String,
     ): Int
+
+    /** Marks live entries deleted (REQ-16.2, REQ-17.5). Returns how many were marked. */
+    @Query("UPDATE entries SET deleted_at = :now WHERE id IN (:ids) AND deleted_at IS NULL")
+    suspend fun softDelete(
+        ids: List<String>,
+        now: Long,
+    ): Int
+
+    /** Undo: clears the mark; no version is written (REQ-16.4). */
+    @Query("UPDATE entries SET deleted_at = NULL WHERE id IN (:ids)")
+    suspend fun restore(ids: List<String>): Int
+
+    @Query(
+        """
+        DELETE FROM entry_versions
+        WHERE entry_id IN (SELECT id FROM entries WHERE id IN (:ids) AND deleted_at IS NOT NULL)
+        """,
+    )
+    suspend fun deleteVersionsOfMarked(ids: List<String>)
+
+    @Query("DELETE FROM entries WHERE id IN (:ids) AND deleted_at IS NOT NULL")
+    suspend fun deleteMarked(ids: List<String>): Int
+
+    /**
+     * Deletes for good those of [ids] that are still marked deleted, with all their versions (REQ-16.5). An entry
+     * restored meanwhile is left alone. Returns how many entries were deleted.
+     */
+    @Transaction
+    suspend fun purge(ids: List<String>): Int {
+        deleteVersionsOfMarked(ids)
+        return deleteMarked(ids)
+    }
+
+    /** Manual order of every entry, marked ones included, for undo snapshots (REQ-18.7). */
+    @Query("SELECT id, sort_index FROM entries")
+    suspend fun sortIndexes(): List<SortIndexRow>
+
+    @Query("UPDATE entries SET sort_index = :sortIndex WHERE id = :id")
+    suspend fun setSortIndex(
+        id: String,
+        sortIndex: Long,
+    ): Int
+
+    /** Writes [indexes] in one transaction (undo of an order change). Ids that no longer exist are skipped. */
+    @Transaction
+    suspend fun setSortIndexes(indexes: Map<String, Long>) {
+        for ((id, index) in indexes) setSortIndex(id, index)
+    }
+
+    /**
+     * Renumbers [orderedIds] to 0..n-1 in one transaction, writing only rows whose value changes (REQ-18.6).
+     * Every id must be a live entry, else nothing is written. Versions are not touched (REQ-18.10).
+     * Returns how many rows changed.
+     */
+    @Transaction
+    suspend fun applyManualOrder(orderedIds: List<String>): Int {
+        require(orderedIds.toSet().size == orderedIds.size) { "Duplicate id" }
+        val current = liveSortIndexes().associate { it.id to it.sortIndex }
+        require(orderedIds.all { it in current }) { "Not a live entry" }
+        var changed = 0
+        orderedIds.forEachIndexed { position, id ->
+            val target = position.toLong()
+            if (current.getValue(id) != target) {
+                setSortIndex(id, target)
+                changed++
+            }
+        }
+        return changed
+    }
+
+    @Query("SELECT id, sort_index FROM entries WHERE deleted_at IS NULL")
+    suspend fun liveSortIndexes(): List<SortIndexRow>
 
     /** Live entries; drives the empty-vault screen (REQ-11.2). */
     @Query("SELECT COUNT(*) FROM entries WHERE deleted_at IS NULL")
