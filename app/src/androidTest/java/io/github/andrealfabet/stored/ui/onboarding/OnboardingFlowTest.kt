@@ -52,7 +52,7 @@ class OnboardingFlowTest {
                 StoredRoot(
                     state = state,
                     onboarding = { finish -> OnboardingFlow(vault.session, gate, finish) },
-                    locked = { LockFlow(vault.session) },
+                    locked = { LockFlow(vault.session, gate) },
                     unlocked = { VaultNavHost() },
                 )
             }

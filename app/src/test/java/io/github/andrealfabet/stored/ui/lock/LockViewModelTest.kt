@@ -1,6 +1,8 @@
 package io.github.andrealfabet.stored.ui.lock
 
+import io.github.andrealfabet.stored.crypto.BiometricKeyInvalidatedException
 import io.github.andrealfabet.stored.security.AttemptStatus
+import io.github.andrealfabet.stored.security.BiometricResult
 import io.github.andrealfabet.stored.security.UnlockResult
 import io.github.andrealfabet.stored.ui.lock.LockUiState.Status
 import kotlinx.coroutines.CompletableDeferred
@@ -16,6 +18,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
+import javax.crypto.Cipher
 
 /**
  * Tasks 12.2 and 12.3: the lock screen's logic (REQ-3.2 to REQ-3.4, REQ-3.6, REQ-3.7, REQ-3.12) against a fake
@@ -237,5 +240,121 @@ class LockViewModelTest {
         vm.type("4829")
         val text = vm.state.value.toString()
         assertFalse(text.contains("4829"))
+    }
+
+    // Task 12.4: fingerprint (REQ-4.1 to REQ-4.5), through a fake prompt.
+
+    private val bioCipher: Cipher = Cipher.getInstance("AES/GCM/NoPadding")
+    private var bioOn = true
+    private var bioInvalidated = false
+    private var bioOutcome: BiometricResult = BiometricResult.Success(bioCipher)
+    private var bioUnlockResult: UnlockResult = UnlockResult.Success
+    private var prompts = 0
+    private var bioUnlocks = 0
+    private var disabled = 0
+
+    private fun newBioVm() =
+        LockViewModel(
+            pinLength = { storedLength },
+            unlock = { result },
+            attemptStatus = ::status,
+            now = { scheduler.currentTime },
+            biometrics =
+                LockBiometrics(
+                    unlockCipher = {
+                        if (bioInvalidated) throw BiometricKeyInvalidatedException()
+                        bioCipher.takeIf { bioOn }
+                    },
+                    authenticate = {
+                        prompts++
+                        bioOutcome
+                    },
+                    unlock = {
+                        bioUnlocks++
+                        bioUnlockResult
+                    },
+                    disable = {
+                        disabled++
+                        bioOn = false
+                    },
+                ),
+        )
+
+    @Test
+    fun promptOpensOnceAfterTheFirstResume() {
+        val vm = newBioVm()
+        assertTrue(vm.state.value.biometricEnabled)
+        assertEquals("not before the screen is resumed", 0, prompts)
+        vm.onResumed()
+        vm.onResumed()
+        assertEquals(1, prompts)
+        assertEquals(1, bioUnlocks)
+    }
+
+    @Test
+    fun cancelKeepsPinReadyAndTheKeyPromptsAgain() {
+        bioOutcome = BiometricResult.Cancelled
+        val vm = newBioVm()
+        vm.onResumed()
+        assertEquals(Status.Idle, vm.state.value.status)
+        assertTrue(vm.state.value.keypadEnabled)
+        assertEquals(LockUiState.Notice.None, vm.state.value.notice)
+        vm.onBiometric()
+        assertEquals(2, prompts)
+        assertEquals(0, bioUnlocks)
+    }
+
+    @Test
+    fun invalidatedKeyTurnsFingerprintOff() {
+        bioInvalidated = true
+        val vm = newBioVm()
+        vm.onResumed()
+        assertEquals(0, prompts)
+        assertEquals(1, disabled)
+        assertFalse(vm.state.value.biometricEnabled)
+        assertEquals(LockUiState.Notice.BiometricChanged, vm.state.value.notice)
+        vm.onBiometric()
+        assertEquals(0, prompts)
+        vm.type("4")
+        assertEquals("message clears on the next digit", LockUiState.Notice.None, vm.state.value.notice)
+    }
+
+    @Test
+    fun failedPromptOrBoxShowsMessageWithoutCounting() {
+        bioOutcome = BiometricResult.Failed(7)
+        val vm = newBioVm()
+        vm.onResumed()
+        assertEquals(LockUiState.Notice.BiometricFailed, vm.state.value.notice)
+        assertEquals(0, vm.state.value.rejections)
+
+        bioOutcome = BiometricResult.Success(bioCipher)
+        bioUnlockResult = UnlockResult.Unavailable
+        val other = newBioVm()
+        other.onResumed()
+        assertEquals(LockUiState.Notice.BiometricFailed, other.state.value.notice)
+        assertEquals(0, other.state.value.rejections)
+    }
+
+    @Test
+    fun fingerprintKeyWorksDuringCooldown() {
+        coolFor(30_000, 3)
+        bioOutcome = BiometricResult.Cancelled
+        val vm = newBioVm()
+        vm.onResumed()
+        assertEquals(Status.Cooldown, vm.state.value.status)
+        bioOutcome = BiometricResult.Success(bioCipher)
+        vm.onBiometric()
+        assertEquals(2, prompts)
+        assertEquals(1, bioUnlocks)
+    }
+
+    @Test
+    fun fingerprintOffMeansNoKeyAndNoPrompt() {
+        bioOn = false
+        val vm = newBioVm()
+        vm.onResumed()
+        vm.onBiometric()
+        assertFalse(vm.state.value.biometricEnabled)
+        assertEquals(0, prompts)
     }
 }

@@ -53,6 +53,7 @@ fun LockScreen(
     state: LockUiState,
     onDigit: (Char) -> Unit,
     onDelete: () -> Unit,
+    onBiometric: () -> Unit = {},
 ) {
     val c = StoredTheme.colors
     val t = StoredTheme.typography
@@ -83,7 +84,9 @@ fun LockScreen(
         } else {
             Spacer(Modifier.height(8.dp))
             Text(
-                stringResource(R.string.lock_body_pin),
+                stringResource(
+                    if (state.biometricEnabled) R.string.lock_body_pin_or_biometric else R.string.lock_body_pin,
+                ),
                 style = t.body,
                 color = c.ink2,
                 textAlign = TextAlign.Center,
@@ -95,7 +98,13 @@ fun LockScreen(
         Spacer(Modifier.height(12.dp))
         StatusLine(state)
         Spacer(Modifier.weight(1f))
-        PinKeypad(onDigit = onDigit, onDelete = onDelete, digitsEnabled = state.keypadEnabled)
+        // The fingerprint key stays usable during a cooldown (REQ-3.7) and whenever the PIN is (REQ-4.6).
+        PinKeypad(
+            onDigit = onDigit,
+            onDelete = onDelete,
+            digitsEnabled = state.keypadEnabled,
+            onBiometric = onBiometric.takeIf { state.biometricEnabled },
+        )
     }
 }
 
@@ -163,9 +172,13 @@ private fun StatusLine(state: LockUiState) {
                     stringResource(R.string.lock_unavailable)
                 }
 
-                // The cooldown is in the pill under the title (ui-04).
+                // The cooldown is in the pill under the title (ui-04); a fingerprint message may still show here.
                 LockUiState.Status.Loading, LockUiState.Status.Idle, LockUiState.Status.Cooldown -> {
-                    return@Box
+                    when (state.notice) {
+                        LockUiState.Notice.BiometricChanged -> stringResource(R.string.lock_biometric_changed)
+                        LockUiState.Notice.BiometricFailed -> stringResource(R.string.lock_biometric_failed)
+                        LockUiState.Notice.None -> return@Box
+                    }
                 }
             }
         Text(text, style = t.caption, color = c.danger, textAlign = TextAlign.Center)
