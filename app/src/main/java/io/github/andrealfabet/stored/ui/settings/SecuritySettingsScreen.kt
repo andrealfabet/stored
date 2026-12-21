@@ -34,6 +34,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.data.AutoLockTimeout
+import io.github.andrealfabet.stored.data.ClipboardClear
 import io.github.andrealfabet.stored.ui.designsystem.ButtonVariant
 import io.github.andrealfabet.stored.ui.designsystem.FilterTouchesWhenObscured
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
@@ -45,8 +46,8 @@ import io.github.andrealfabet.stored.ui.designsystem.secure.SecureAlertDialog
 import io.github.andrealfabet.stored.ui.designsystem.secure.SecureBottomSheet
 
 /**
- * ui-11, Security section only (task 13.1): fingerprint, Ganti PIN, Kunci otomatis, Hapus vault setelah 10 kali
- * gagal. The clipboard row and the Data section come with specs 2 and 4.
+ * ui-11, Security section: fingerprint, Ganti PIN, Kunci otomatis, Hapus clipboard (spec 2, task 19.3), Hapus vault
+ * setelah 10 kali gagal. The Data section comes with spec 4.
  */
 @Composable
 fun SecuritySettingsScreen(
@@ -88,7 +89,28 @@ fun SecuritySettingsScreen(
         )
         SecurityCard(state, actions, onChangePin)
     }
-    if (state.autoLockSheetOpen) AutoLockSheet(state.autoLockTimeout, actions)
+    if (state.autoLockSheetOpen) {
+        ChoiceSheet(
+            title = stringResource(R.string.settings_auto_lock),
+            options = AutoLockTimeout.entries,
+            current = state.autoLockTimeout,
+            label = { it.label() },
+            tag = { "auto_lock_${it.name}" },
+            onChosen = actions::onAutoLockChosen,
+            onDismiss = actions::onAutoLockDismiss,
+        )
+    }
+    if (state.clipboardSheetOpen) {
+        ChoiceSheet(
+            title = stringResource(R.string.settings_clipboard_clear),
+            options = ClipboardClear.entries,
+            current = state.clipboardClear,
+            label = { it.label() },
+            tag = { "clipboard_clear_${it.name}" },
+            onChosen = actions::onClipboardClearChosen,
+            onDismiss = actions::onClipboardClearDismiss,
+        )
+    }
     if (state.wipeConfirmationPending) WipeAfterTenDialog(actions)
 }
 
@@ -157,25 +179,44 @@ private fun SecurityCard(
         }
         RowDivider()
         SettingsRow(
-            icon = StoredIcons.Warning,
-            title = stringResource(R.string.settings_wipe_after_ten),
-            subtitle =
-                stringResource(
-                    if (state.wipeAfterTenEnabled) {
-                        R.string.settings_wipe_after_ten_on
-                    } else {
-                        R.string.settings_wipe_after_ten_off
-                    },
-                ),
+            icon = StoredIcons.Copy,
+            title = stringResource(R.string.settings_clipboard_clear),
+            subtitle = stringResource(R.string.settings_clipboard_clear_hint),
+            onClick = actions::onClipboardClearClick,
+            tag = "settings_clipboard_clear",
         ) {
-            StoredSwitch(
-                checked = state.wipeAfterTenEnabled,
-                onCheckedChange = actions::onWipeAfterTenChange,
-                contentDescription = stringResource(R.string.settings_wipe_after_ten),
-                enabled = state.loaded,
-                modifier = Modifier.testTag("settings_wipe_switch"),
-            )
+            Text(stringResource(state.clipboardClear.label()), style = t.secondary, color = c.ink2)
+            Chevron()
         }
+        RowDivider()
+        WipeAfterTenRow(state, actions)
+    }
+}
+
+@Composable
+private fun WipeAfterTenRow(
+    state: SecuritySettingsUiState,
+    actions: SecuritySettingsActions,
+) {
+    SettingsRow(
+        icon = StoredIcons.Warning,
+        title = stringResource(R.string.settings_wipe_after_ten),
+        subtitle =
+            stringResource(
+                if (state.wipeAfterTenEnabled) {
+                    R.string.settings_wipe_after_ten_on
+                } else {
+                    R.string.settings_wipe_after_ten_off
+                },
+            ),
+    ) {
+        StoredSwitch(
+            checked = state.wipeAfterTenEnabled,
+            onCheckedChange = actions::onWipeAfterTenChange,
+            contentDescription = stringResource(R.string.settings_wipe_after_ten),
+            enabled = state.loaded,
+            modifier = Modifier.testTag("settings_wipe_switch"),
+        )
     }
 }
 
@@ -197,55 +238,6 @@ private fun BiometricRow(
             enabled = state.loaded && state.biometricSwitchEnabled,
             modifier = Modifier.testTag("settings_biometric_switch"),
         )
-    }
-}
-
-/** "Kunci otomatis" choices (REQ-9.4), in a secure sheet (REQ-7.2). */
-@OptIn(ExperimentalMaterial3Api::class) // SecureBottomSheet's default sheet state.
-@Composable
-private fun AutoLockSheet(
-    current: AutoLockTimeout,
-    actions: SecuritySettingsActions,
-) {
-    val c = StoredTheme.colors
-    val t = StoredTheme.typography
-    SecureBottomSheet(onDismissRequest = actions::onAutoLockDismiss) {
-        Column(Modifier.padding(bottom = 24.dp)) {
-            Text(
-                stringResource(R.string.settings_auto_lock),
-                style = t.heading,
-                color = c.ink,
-                modifier = Modifier.padding(horizontal = 24.dp, vertical = 12.dp).semantics { heading() },
-            )
-            for (option in AutoLockTimeout.entries) {
-                val selected = option == current
-                Row(
-                    Modifier
-                        .fillMaxWidth()
-                        .heightIn(min = 56.dp)
-                        .selectable(selected = selected, role = Role.RadioButton) { actions.onAutoLockChosen(option) }
-                        .padding(horizontal = 24.dp)
-                        .testTag("auto_lock_${option.name}"),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Text(
-                        stringResource(option.label()),
-                        style = t.body,
-                        color = c.ink,
-                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Normal,
-                        modifier = Modifier.weight(1f),
-                    )
-                    if (selected) {
-                        Icon(
-                            StoredIcons.Check,
-                            contentDescription = null,
-                            tint = c.ink,
-                            modifier = Modifier.size(22.dp),
-                        )
-                    }
-                }
-            }
-        }
     }
 }
 
@@ -309,4 +301,11 @@ private fun AutoLockTimeout.label(): Int =
         AutoLockTimeout.SECONDS_30 -> R.string.auto_lock_30s
         AutoLockTimeout.MINUTE_1 -> R.string.auto_lock_1m
         AutoLockTimeout.MINUTES_5 -> R.string.auto_lock_5m
+    }
+
+private fun ClipboardClear.label(): Int =
+    when (this) {
+        ClipboardClear.SECONDS_15 -> R.string.clipboard_clear_15s
+        ClipboardClear.SECONDS_30 -> R.string.clipboard_clear_30s
+        ClipboardClear.SECONDS_60 -> R.string.clipboard_clear_60s
     }

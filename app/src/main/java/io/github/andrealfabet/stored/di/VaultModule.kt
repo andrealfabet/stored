@@ -25,6 +25,7 @@ import io.github.andrealfabet.stored.security.AttemptLimiter
 import io.github.andrealfabet.stored.security.AutoLockObserver
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.ClipboardGuard
+import io.github.andrealfabet.stored.security.PrefsPendingClipStore
 import io.github.andrealfabet.stored.security.SessionManager
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -108,8 +109,14 @@ object VaultModule {
     @Singleton
     fun clipboardGuard(
         @ApplicationContext context: Context,
+        prefs: SecurityPrefs,
         @ApplicationScope scope: CoroutineScope,
-    ) = ClipboardGuard(AndroidSystemClipboard(context), scope)
+    ) = ClipboardGuard(
+        clipboard = AndroidSystemClipboard(context),
+        scope = scope,
+        clearAfterMillis = { prefs.current().clipboardClear.millis },
+        pending = PrefsPendingClipStore(prefs),
+    )
 
     @Provides
     @Singleton

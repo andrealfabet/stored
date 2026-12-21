@@ -52,7 +52,112 @@ class ClipboardGuardTest {
     private var tokens = 0
 
     private fun TestScope.guard(clearAfter: Long = 30_000) =
-        ClipboardGuard(clipboard, backgroundScope, { clearAfter }, { "token-${++tokens}" })
+        ClipboardGuard(clipboard, backgroundScope, { clearAfter }, newToken = { "token-${++tokens}" })
+
+    // Task 19.3: the pending record and recovery in a new process.
+
+    private class MemoryStore : PendingClipStore {
+        var value: PendingClip? = null
+
+        override suspend fun read() = value
+
+        override suspend fun write(pending: PendingClip?) {
+            value = pending
+        }
+    }
+
+    private val store = MemoryStore()
+    private var wall = 1_000_000L
+
+    private fun TestScope.persistentGuard(clearAfter: Long = 30_000) =
+        ClipboardGuard(
+            clipboard,
+            backgroundScope,
+            { clearAfter },
+            pending = store,
+            wallClock = { wall },
+            newToken = { "token-${++tokens}" },
+        )
+
+    @Test
+    fun copyRecordsTokenAndDueTimeAndClearRemovesIt() =
+        runTest {
+            val guard = persistentGuard(15_000)
+            guard.copySecret("pw".toCharArray())
+            runCurrent()
+            assertEquals(PendingClip("token-1", 1_015_000), store.value)
+            guard.clearIfOurs()
+            runCurrent()
+            assertNull(store.value)
+        }
+
+    @Test
+    fun newProcessAfterTheDeadlineClearsItsOwnLeftoverClip() =
+        runTest {
+            // The previous process copied and died before its timer ran.
+            clipboard.writeSecret("pw".toCharArray(), "old")
+            store.value = PendingClip("old", wall - 1)
+            val guard = persistentGuard()
+            guard.onFocus()
+            runCurrent()
+            assertNull(clipboard.text)
+            assertNull(store.value)
+        }
+
+    @Test
+    fun newProcessLeavesAnotherAppsClipAlone() =
+        runTest {
+            clipboard.otherAppCopies("someone's note")
+            store.value = PendingClip("old", wall - 1)
+            val guard = persistentGuard()
+            guard.onFocus()
+            runCurrent()
+            assertArrayEquals("someone's note".toCharArray(), clipboard.text)
+            assertEquals(0, clipboard.clears)
+            assertNull(store.value)
+        }
+
+    @Test
+    fun newProcessBeforeTheDeadlineWaitsOutTheRest() =
+        runTest {
+            clipboard.writeSecret("pw".toCharArray(), "old")
+            store.value = PendingClip("old", wall + 10_000)
+            val guard = persistentGuard()
+            guard.onFocus()
+            runCurrent()
+            assertArrayEquals("pw".toCharArray(), clipboard.text)
+            advanceTimeBy(10_001)
+            runCurrent()
+            assertNull(clipboard.text)
+            assertNull(store.value)
+        }
+
+    @Test
+    fun recoveryRunsOncePerProcess() =
+        runTest {
+            val guard = persistentGuard()
+            guard.onFocus()
+            runCurrent()
+            // A later record (from this process's own copy) is not touched by further focus changes.
+            clipboard.writeSecret("pw".toCharArray(), "later")
+            store.value = PendingClip("later", wall - 1)
+            guard.onFocus()
+            runCurrent()
+            assertArrayEquals("pw".toCharArray(), clipboard.text)
+        }
+
+    @Test
+    fun aCopyBeforeRecoveryWins() =
+        runTest {
+            clipboard.writeSecret("old".toCharArray(), "old")
+            store.value = PendingClip("old", wall - 1)
+            val guard = persistentGuard()
+            guard.copySecret("new".toCharArray())
+            guard.onFocus()
+            runCurrent()
+            assertArrayEquals("new".toCharArray(), clipboard.text)
+            assertEquals(PendingClip("token-1", wall + 30_000), store.value)
+        }
 
     @Test
     fun copyWritesTheSecretWithAFreshToken() =

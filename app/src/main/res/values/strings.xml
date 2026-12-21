@@ -70,6 +70,11 @@
     <string name="auto_lock_30s">30 detik</string>
     <string name="auto_lock_1m">1 menit</string>
     <string name="auto_lock_5m">5 menit</string>
+    <string name="settings_clipboard_clear">Hapus clipboard</string>
+    <string name="settings_clipboard_clear_hint">Setelah password disalin</string>
+    <string name="clipboard_clear_15s">15 detik</string>
+    <string name="clipboard_clear_30s">30 detik</string>
+    <string name="clipboard_clear_60s">60 detik</string>
     <string name="settings_wipe_after_ten">Hapus vault setelah 10 kali gagal</string>
     <string name="settings_wipe_after_ten_off">Mati. Jika aktif, data hilang permanen.</string>
     <string name="wipe_after_ten_confirm_title">Hapus vault setelah 10 kali gagal?</string>

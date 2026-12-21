@@ -3,6 +3,7 @@ package io.github.andrealfabet.stored.ui.settings
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import io.github.andrealfabet.stored.data.AutoLockTimeout
+import io.github.andrealfabet.stored.data.ClipboardClear
 import io.github.andrealfabet.stored.data.SecuritySettings
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.Flow
@@ -12,7 +13,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
-/** The Security section of Settings (ui-11, design.md section 7). Holds no secrets. */
+/** The Security section of Settings (ui-11, design.md section 7; spec 2 adds the clipboard row). No secrets. */
 data class SecuritySettingsUiState(
     val loaded: Boolean = false,
     /** BIOMETRIC_STRONG with an enrolled fingerprint; without it the switch can only be turned off. */
@@ -22,6 +23,8 @@ data class SecuritySettingsUiState(
     val biometricBusy: Boolean = false,
     val autoLockTimeout: AutoLockTimeout = AutoLockTimeout.DEFAULT,
     val autoLockSheetOpen: Boolean = false,
+    val clipboardClear: ClipboardClear = ClipboardClear.DEFAULT,
+    val clipboardSheetOpen: Boolean = false,
     val wipeAfterTenEnabled: Boolean = false,
     /** Turning the wipe option on shows the confirmation dialog (REQ-9.5); nothing is saved before "Aktifkan". */
     val wipeConfirmationPending: Boolean = false,
@@ -38,6 +41,12 @@ interface SecuritySettingsActions {
     fun onAutoLockDismiss()
 
     fun onAutoLockChosen(timeout: AutoLockTimeout)
+
+    fun onClipboardClearClick()
+
+    fun onClipboardClearDismiss()
+
+    fun onClipboardClearChosen(choice: ClipboardClear)
 
     fun onWipeAfterTenChange(on: Boolean)
 
@@ -70,6 +79,7 @@ class SecuritySettingsViewModel(
                         loaded = true,
                         biometricEnabled = s.biometricEnabled,
                         autoLockTimeout = s.autoLockTimeout,
+                        clipboardClear = s.clipboardClear,
                         wipeAfterTenEnabled = s.wipeAfterTenEnabled,
                     )
                 }
@@ -103,6 +113,16 @@ class SecuritySettingsViewModel(
     override fun onAutoLockChosen(timeout: AutoLockTimeout) {
         _state.update { it.copy(autoLockSheetOpen = false) }
         viewModelScope.launch { update { it.copy(autoLockTimeout = timeout) } }
+    }
+
+    override fun onClipboardClearClick() = _state.update { it.copy(clipboardSheetOpen = true) }
+
+    override fun onClipboardClearDismiss() = _state.update { it.copy(clipboardSheetOpen = false) }
+
+    /** Applies to the next copy: ClipboardGuard reads the setting each time it starts a timer (REQ-19.6). */
+    override fun onClipboardClearChosen(choice: ClipboardClear) {
+        _state.update { it.copy(clipboardSheetOpen = false) }
+        viewModelScope.launch { update { it.copy(clipboardClear = choice) } }
     }
 
     /** Off is saved at once; on asks for confirmation first (REQ-9.5). */

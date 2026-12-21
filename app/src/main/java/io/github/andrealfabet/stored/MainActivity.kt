@@ -10,6 +10,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.security.BiometricGate
+import io.github.andrealfabet.stored.security.ClipboardGuard
 import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
@@ -30,6 +31,8 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var securityPrefs: SecurityPrefs
 
+    @Inject lateinit var clipboard: ClipboardGuard
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
@@ -45,5 +48,11 @@ class MainActivity : FragmentActivity() {
                 )
             }
         }
+    }
+
+    /** With focus Stored can read the clipboard, so a clip left by a killed process can be checked (task 19.3). */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) clipboard.onFocus()
     }
 }
