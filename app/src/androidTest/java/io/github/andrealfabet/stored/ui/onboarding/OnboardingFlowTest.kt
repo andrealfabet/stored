@@ -16,7 +16,7 @@ import io.github.andrealfabet.stored.security.UnlockResult
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
-import io.github.andrealfabet.stored.ui.lock.LockedPlaceholder
+import io.github.andrealfabet.stored.ui.lock.LockFlow
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -52,7 +52,7 @@ class OnboardingFlowTest {
                 StoredRoot(
                     state = state,
                     onboarding = { finish -> OnboardingFlow(vault.session, gate, finish) },
-                    locked = { LockedPlaceholder() },
+                    locked = { LockFlow(vault.session) },
                     unlocked = { VaultNavHost() },
                 )
             }

@@ -13,7 +13,7 @@ import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
-import io.github.andrealfabet.stored.ui.lock.LockedPlaceholder
+import io.github.andrealfabet.stored.ui.lock.LockFlow
 import io.github.andrealfabet.stored.ui.onboarding.OnboardingFlow
 import javax.inject.Inject
 
@@ -37,7 +37,7 @@ class MainActivity : FragmentActivity() {
                 StoredRoot(
                     state = state,
                     onboarding = { onFinished -> OnboardingFlow(session, biometricGate, onFinished) },
-                    locked = { LockedPlaceholder() },
+                    locked = { LockFlow(session) },
                     unlocked = { VaultNavHost() },
                 )
             }
