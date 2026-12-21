@@ -142,12 +142,6 @@ fun StoredTextField(
     val c = StoredTheme.colors
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
-    val (borderWidth, borderColor) =
-        when {
-            errorText != null -> 2.dp to c.danger
-            focused -> 2.dp to c.ink
-            else -> 1.dp to c.line
-        }
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = StoredTheme.typography.fieldLabel, color = c.ink2)
         BasicTextField(
@@ -171,19 +165,7 @@ fun StoredTextField(
                     if (errorText != null) error(errorText)
                 },
             decorationBox = { inner ->
-                Row(
-                    modifier =
-                        Modifier
-                            .heightIn(min = StoredSpacing.buttonHeight)
-                            .clip(StoredTheme.shapes.field)
-                            .background(c.surface)
-                            .border(borderWidth, borderColor, StoredTheme.shapes.field)
-                            .padding(start = StoredSpacing.m, end = StoredSpacing.xxs),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    Box(Modifier.weight(1f)) { inner() }
-                    trailing?.invoke()
-                }
+                FieldFrame(focused, error = errorText != null, inner = inner, trailing = trailing)
             },
         )
         if (errorText != null) Text(errorText, style = StoredTheme.typography.caption, color = c.danger)

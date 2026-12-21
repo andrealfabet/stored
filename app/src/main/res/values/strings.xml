@@ -88,4 +88,6 @@
     <string name="change_pin_saving">Menyimpan PIN baru…</string>
     <string name="change_pin_failed">PIN tidak bisa diganti. Coba lagi.</string>
     <string name="settings_wipe_after_ten_on">Aktif. Vault dihapus permanen setelah 10 kali PIN salah.</string>
+    <string name="field_show_password">Tampilkan password</string>
+    <string name="field_hide_password">Sembunyikan password</string>
 </resources>
