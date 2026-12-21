@@ -72,5 +72,12 @@
     <string name="auto_lock_5m">5 menit</string>
     <string name="settings_wipe_after_ten">Hapus vault setelah 10 kali gagal</string>
     <string name="settings_wipe_after_ten_off">Mati. Jika aktif, data hilang permanen.</string>
+    <string name="change_pin_old_title">PIN lama</string>
+    <string name="change_pin_old_body">Masukkan PIN yang dipakai sekarang.</string>
+    <string name="change_pin_new_title">PIN baru</string>
+    <string name="change_pin_new_body">Minimal 6 digit. PIN baru tidak bisa dipulihkan jika lupa.</string>
+    <string name="change_pin_confirm_title">Ulangi PIN baru</string>
+    <string name="change_pin_saving">Menyimpan PIN baru…</string>
+    <string name="change_pin_failed">PIN tidak bisa diganti. Coba lagi.</string>
     <string name="settings_wipe_after_ten_on">Aktif. Vault dihapus permanen setelah 10 kali PIN salah.</string>
 </resources>

@@ -80,7 +80,7 @@ Pengecualian Prompt C: commit bootstrap boleh langsung ke `main`, hanya setelah 
 ## STR-13 Pengaturan Keamanan · `feature/STR-13-security-settings`
 
 - [x] **13.1 Layar Pengaturan bagian Keamanan.** Sesuai `ui-11` (hanya Keamanan): switch sidik jari, Ganti PIN, Kunci otomatis, Hapus vault setelah 10 kali gagal. Test Compose UI: nilai dari `SecurityPrefs` tampil dan tersimpan. _REQ-9.1, REQ-9.4, REQ-10.2_
-- [ ] **13.2 Ganti PIN.** Alur PIN lama, PIN baru, ulangi; PIN lama salah dihitung sebagai percobaan gagal. Test: UI + integrasi dengan `KeyHierarchy` palsu. _REQ-9.2, REQ-9.3_
+- [x] **13.2 Ganti PIN.** Alur PIN lama, PIN baru, ulangi; PIN lama salah dihitung sebagai percobaan gagal. Test: UI + integrasi dengan `KeyHierarchy` palsu. _REQ-9.2, REQ-9.3_
 - [ ] **13.3 Konfirmasi hapus vault.** `SecureAlertDialog` dengan peringatan data hilang permanen, `filterTouchesWhenObscured` pada tombol konfirmasi. Test: dialog aman dan pengaturan tersimpan hanya setelah konfirmasi. _REQ-7.3, REQ-9.5_
 
 ## Keterlacakan REQ ke task

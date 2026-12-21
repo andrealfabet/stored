@@ -193,6 +193,67 @@ class SessionManager(
     /** Whether a PIN may be tried now, for the lock screen's cooldown on open and after it ends (REQ-3.7). */
     suspend fun attemptStatus(): AttemptStatus = limiter.status()
 
+    /**
+     * Step 1 of Ganti PIN (REQ-9.2, REQ-9.3): checks [pin] like an unlock try, counted by the limiter, without
+     * opening anything. Needs an open session. A wrong PIN may start a cooldown or, with the wipe option, wipe
+     * the vault. [pin] is wiped.
+     */
+    suspend fun verifyPin(pin: CharArray): UnlockResult =
+        operations.withLock {
+            try {
+                pinCheckedLocked(pin) { blob, typed -> hierarchy.unlockWithPin(typed, blob.pin).wipe() }
+            } finally {
+                pin.fill('\u0000')
+            }
+        }
+
+    /**
+     * Ganti PIN (REQ-9.2): re-wraps VK for [newPin] with a new salt and calibration and writes keys.json
+     * atomically, keeping the fingerprint box. The database is untouched. [oldPin] is checked again as in
+     * [verifyPin]. Both PINs are wiped.
+     */
+    suspend fun changePin(
+        oldPin: CharArray,
+        newPin: CharArray,
+    ): UnlockResult =
+        operations.withLock {
+            try {
+                var rewrapped: KeyBlob? = null
+                val result =
+                    pinCheckedLocked(oldPin) { blob, typed ->
+                        rewrapped = blob.copy(pin = hierarchy.changePin(typed, newPin, blob.pin))
+                    }
+                rewrapped?.let { blob -> withContext(dispatchers.io) { storage.blobs.write(blob) } }
+                result
+            } finally {
+                oldPin.fill('\u0000')
+                newPin.fill('\u0000')
+            }
+        }
+
+    /** Cooldown check, then [work] on the crypto dispatcher; a wrong PIN is counted, a right one resets the count. */
+    @Suppress("ReturnCount", "SwallowedException")
+    private suspend fun pinCheckedLocked(
+        pin: CharArray,
+        work: (KeyBlob, CharArray) -> Unit,
+    ): UnlockResult {
+        check(_state.value == SessionState.Unlocked) { "Vault is locked" }
+        val status = limiter.status()
+        if (status is AttemptStatus.Cooldown) {
+            return UnlockResult.Cooldown(status.remainingMillis, status.failedAttempts)
+        }
+        val blob = completeBlob() ?: return UnlockResult.Unavailable
+        try {
+            withContext(dispatchers.crypto) { work(blob, pin) }
+        } catch (e: WrongPinException) {
+            return onWrongPin()
+        } catch (e: GeneralSecurityException) {
+            return UnlockResult.Unavailable
+        }
+        limiter.reset()
+        return UnlockResult.Success
+    }
+
     /** DECRYPT cipher for BiometricPrompt, or null when fingerprint unlock is off. Throws when invalidated. */
     suspend fun biometricUnlockCipher(): Cipher? = completeBlob()?.bio?.let(hierarchy::biometricUnlockCipher)
 
