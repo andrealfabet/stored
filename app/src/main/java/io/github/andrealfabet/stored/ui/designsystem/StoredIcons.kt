@@ -39,6 +39,15 @@ object StoredIcons {
     val Trash = icon("Trash", "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3")
     val Check = icon("Check", "M5 12.5l4.5 4.5L19 7.5")
     val Plus = icon("Plus", "M12 5v14M5 12h14")
+    val Settings =
+        icon(
+            "Settings",
+            "M9 12a3 3 0 1 0 6 0a3 3 0 1 0-6 0",
+            "M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3",
+            "M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1",
+        )
+    val Key = icon("Key", "M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M11 12l9-9M16 7l3 3")
+    val Shield = icon("Shield", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z")
 
     private fun icon(
         name: String,
