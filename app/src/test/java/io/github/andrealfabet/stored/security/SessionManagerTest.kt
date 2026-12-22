@@ -374,4 +374,34 @@ class SessionManagerTest {
             assertEquals(1, prefs.current().failedAttempts)
             assertTrue(before.contentEquals((blobs.read() as KeyBlobRead.Present).blob.pin.salt))
         }
+
+    @Test
+    fun matchesPinFindsThePinWithoutCountingAFailure() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            session.createVault(pin())
+            prefs.update { it.copy(failedAttempts = 2) }
+
+            val candidate = pin()
+            assertTrue(session.matchesPin(candidate))
+            assertTrue("candidate wiped", candidate.all { it == '\u0000' })
+            assertFalse(session.matchesPin(pin("482914")))
+            // Neither the match nor the miss touched the attempt count, and the vault stayed open.
+            assertEquals(2, prefs.current().failedAttempts)
+            assertEquals(SessionState.Unlocked, session.state.value)
+        }
+
+    @Test
+    fun matchesPinSkipsTheKdfForWhatCannotBeThePin() =
+        runBlocking {
+            val session = newSession()
+            session.start()
+            session.createVault(pin())
+            val before = keystore.pinOperations
+            assertFalse(session.matchesPin("backup-rahasia".toCharArray()))
+            assertFalse(session.matchesPin("4829130".toCharArray()))
+            assertFalse(session.matchesPin("48291a".toCharArray()))
+            assertEquals("no key was opened", before, keystore.pinOperations)
+        }
 }

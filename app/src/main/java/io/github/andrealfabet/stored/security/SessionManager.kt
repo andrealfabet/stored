@@ -186,6 +186,34 @@ class SessionManager(
         }
 
     /**
+     * Whether [candidate] is the PIN, for "Password backup harus berbeda dari PIN." (REQ-26.4, spec 4 ADR-30). Only a
+     * candidate of digits as long as the PIN is tried, so most never reach the KDF. Not counted by the attempt
+     * limiter: the vault is already open. [candidate] is wiped.
+     */
+    @Suppress("SwallowedException") // A wrong PIN is the answer "no", not an error.
+    suspend fun matchesPin(candidate: CharArray): Boolean =
+        operations.withLock {
+            try {
+                val blob = completeBlob()
+                val worthTrying = blob != null && candidate.size == blob.pin.length && candidate.all { it in '0'..'9' }
+                if (!worthTrying || blob == null) {
+                    false
+                } else {
+                    withContext(dispatchers.crypto) {
+                        try {
+                            hierarchy.unlockWithPin(candidate.copyOf(), blob.pin).wipe()
+                            true
+                        } catch (e: GeneralSecurityException) {
+                            false
+                        }
+                    }
+                }
+            } finally {
+                candidate.fill('\u0000')
+            }
+        }
+
+    /**
      * Number of PIN digits, so the lock screen can verify on the last one (REQ-3.12, ADR-11). Null when there
      * is no finished vault or keys.json is damaged; unlocking then reports [UnlockResult.Unavailable].
      */
