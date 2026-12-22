@@ -5,6 +5,7 @@ import androidx.lifecycle.viewModelScope
 import io.github.andrealfabet.stored.domain.EntryHistory
 import io.github.andrealfabet.stored.domain.HistoryItem
 import io.github.andrealfabet.stored.domain.RestoreResult
+import io.github.andrealfabet.stored.security.PerfTrace
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -17,6 +18,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.onEach
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -50,6 +52,9 @@ sealed interface HistoryMessage {
     data object Failed : HistoryMessage
 }
 
+/** Async trace section from opening the screen to its first history (REQ-NF.10), seen in Perfetto. */
+const val HISTORY_TRACE = "stored.history"
+
 /** How long a message stays, as the list's notices (ADR-23). */
 const val HISTORY_MESSAGE_MILLIS = 4_000L
 
@@ -58,12 +63,17 @@ const val HISTORY_MESSAGE_MILLIS = 4_000L
  * that entry: it recomputes off the main thread on every write, so a restored version shows up at the top by itself
  * (REQ-24.5). [restore] is [io.github.andrealfabet.stored.domain.RestoreVersion] for that entry, run on [compute]
  * (REQ-25.2). A read that fails (the vault locked meanwhile) keeps the last state; the lock drops this screen anyway.
+ * [trace] times the first read as [HISTORY_TRACE], from creation (the screen opens) to the first history.
  */
 class HistoryViewModel(
     history: Flow<EntryHistory?>,
     private val restore: suspend (versionNo: Int) -> RestoreResult = { RestoreResult.Failed },
     private val compute: CoroutineDispatcher = Dispatchers.Default,
+    trace: PerfTrace = PerfTrace.None,
 ) : ViewModel() {
+    private val openCookie = trace.begin(HISTORY_TRACE)
+    private var opened = false
+
     private val restoring = MutableStateFlow(false)
     private val messageFlow = MutableStateFlow<HistoryMessage?>(null)
     private var messageTimer: Job? = null
@@ -77,7 +87,12 @@ class HistoryViewModel(
     val state: StateFlow<HistoryUiState> =
         history
             .map { it?.let { h -> HistoryUiState.Content(h.title, h.items) } ?: HistoryUiState.Gone }
-            .catch { }
+            .onEach {
+                if (!opened) {
+                    opened = true
+                    trace.end(HISTORY_TRACE, openCookie)
+                }
+            }.catch { }
             .combine(restoring) { state, busy ->
                 if (state is HistoryUiState.Content) state.copy(restoring = busy) else state
             }.stateIn(viewModelScope, SharingStarted.Eagerly, HistoryUiState.Loading)

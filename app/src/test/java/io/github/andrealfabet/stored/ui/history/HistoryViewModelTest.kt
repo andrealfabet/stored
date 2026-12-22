@@ -5,6 +5,7 @@ import io.github.andrealfabet.stored.data.FakeEntryVersions
 import io.github.andrealfabet.stored.domain.EntryHistory
 import io.github.andrealfabet.stored.domain.ReadHistory
 import io.github.andrealfabet.stored.domain.RestoreVersion
+import io.github.andrealfabet.stored.security.PerfTrace
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -173,6 +174,33 @@ class HistoryViewModelTest {
             assertEquals(HistoryMessage.Restored(1), vm.message.value)
             advanceTimeBy(2)
             assertNull(vm.message.value)
+        }
+
+    @Test
+    fun openingIsTracedUntilTheFirstHistoryOnly() =
+        runTest {
+            val events = mutableListOf<String>()
+            val trace =
+                object : PerfTrace {
+                    override fun begin(name: String): Int {
+                        events += "begin $name"
+                        return 7
+                    }
+
+                    override fun end(
+                        name: String,
+                        cookie: Int,
+                    ) {
+                        events += "end $name $cookie"
+                    }
+                }
+            val history = MutableSharedFlow<EntryHistory?>()
+            val vm = HistoryViewModel(history, trace = trace)
+            assertEquals(listOf("begin stored.history"), events)
+            history.emit(EntryHistory("GitHub", emptyList()))
+            history.emit(EntryHistory("GitHub Pro", emptyList()))
+            assertEquals(listOf("begin stored.history", "end stored.history 7"), events)
+            assertTrue(vm.state.value is HistoryUiState.Content)
         }
 
     private companion object {

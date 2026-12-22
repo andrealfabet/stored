@@ -172,7 +172,12 @@ private fun DeletedFromEditor(
 private fun historyViewModel(
     repository: EntryRepository,
     entryId: String,
-) = HistoryViewModel(ReadHistory(repository)(entryId), restore = { RestoreVersion(repository)(entryId, it) })
+) = HistoryViewModel(
+    ReadHistory(repository)(entryId),
+    restore = { RestoreVersion(repository)(entryId, it) },
+    // Opening the history shows in Perfetto as "stored.history" (REQ-NF.10).
+    trace = AndroidPerfTrace(),
+)
 
 private fun listViewModel(
     repository: EntryRepository,
