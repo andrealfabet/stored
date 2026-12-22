@@ -92,6 +92,48 @@ interface EntryDao {
         return next
     }
 
+    @Query("SELECT * FROM entries WHERE deleted_at IS NULL ORDER BY sort_index, id")
+    suspend fun liveEntries(): List<EntryEntity>
+
+    @Query(
+        """
+        SELECT v.* FROM entry_versions v JOIN entries e ON e.id = v.entry_id
+        WHERE e.deleted_at IS NULL ORDER BY v.entry_id, v.version_no
+        """,
+    )
+    suspend fun liveVersions(): List<EntryVersionEntity>
+
+    /** Every live entry and all its versions, read together so a write in between cannot split them (REQ-26.9). */
+    @Transaction
+    suspend fun liveVault(): Pair<List<EntryEntity>, List<EntryVersionEntity>> = liveEntries() to liveVersions()
+
+    @Query("DELETE FROM entry_versions")
+    suspend fun deleteAllVersions()
+
+    @Query("DELETE FROM entries")
+    suspend fun deleteAllEntries()
+
+    @Insert
+    suspend fun insertEntries(entries: List<EntryEntity>)
+
+    @Insert
+    suspend fun insertVersions(versions: List<EntryVersionEntity>)
+
+    /**
+     * Replaces the whole vault, entries marked deleted included, in one transaction (REQ-29.4, ADR-28). Any failure,
+     * such as a duplicate id, rolls everything back (REQ-29.5).
+     */
+    @Transaction
+    suspend fun replaceAll(
+        entries: List<EntryEntity>,
+        versions: List<EntryVersionEntity>,
+    ) {
+        deleteAllVersions()
+        deleteAllEntries()
+        insertEntries(entries)
+        insertVersions(versions)
+    }
+
     @Query(
         """
         SELECT e.id AS id, e.sort_index AS sort_index, v.title AS title, v.url AS url, v.username AS username,

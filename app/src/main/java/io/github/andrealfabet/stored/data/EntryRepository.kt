@@ -1,7 +1,10 @@
 package io.github.andrealfabet.stored.data
 
+import io.github.andrealfabet.stored.crypto.AuthenticationFailedException
 import io.github.andrealfabet.stored.crypto.EntryCipher
 import io.github.andrealfabet.stored.crypto.SealedBox
+import io.github.andrealfabet.stored.data.backup.BackupEntry
+import io.github.andrealfabet.stored.data.backup.BackupVersion
 import io.github.andrealfabet.stored.data.dao.EntryDao
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.data.dao.VersionProjection
@@ -83,7 +86,20 @@ interface EntryVersions {
      * Only the outcome leaves; no password does. Throws [VaultLockedException] when locked.
      */
     suspend fun passwordChanges(entryId: String): Map<Int, PasswordState>
+
+    /**
+     * Every live entry with all versions and their passwords as UTF-8 bytes, for a backup or the snapshot
+     * (REQ-26.9). The caller wipes them. Throws [UnreadableEntryException] when any password fails to decrypt
+     * (REQ-26.11) and [VaultLockedException] when locked.
+     */
+    suspend fun exportAll(): List<BackupEntry>
+
+    /** Replaces the whole vault with [entries] in one transaction (REQ-29.4, REQ-29.5). [entries] is not changed. */
+    suspend fun replaceAll(entries: List<BackupEntry>)
 }
+
+/** A password could not be decrypted while exporting; nothing is exported (REQ-26.11). */
+class UnreadableEntryException : IllegalStateException("A password could not be read")
 
 /** The vault is locked: there is no fieldKey to encrypt or decrypt with. */
 class VaultLockedException : IllegalStateException("Vault is locked")
@@ -219,6 +235,68 @@ class EntryRepository(
                 cipher.open(key, entryId, secret.id, SealedBox(secret.passwordNonce, secret.passwordCt))
             }
         }
+    }
+
+    override suspend fun exportAll(): List<BackupEntry> {
+        val (entries, versions) = dao.liveVault()
+        val byEntry = versions.groupBy { it.entryId }
+        val out = mutableListOf<BackupVersion>()
+        try {
+            return withFieldKey { key ->
+                entries.map { entry ->
+                    val rows = byEntry[entry.id].orEmpty()
+                    val exported = rows.map { row -> exportVersion(key, row).also { out += it } }
+                    BackupEntry(entry.id, entry.createdAt, entry.sortIndex, exported)
+                }
+            }
+        } catch (e: AuthenticationFailedException) {
+            out.forEach { it.password.fill(0) }
+            throw UnreadableEntryException().apply { initCause(e) }
+        }
+    }
+
+    private fun exportVersion(
+        key: ByteArray,
+        row: EntryVersionEntity,
+    ): BackupVersion {
+        val chars = cipher.open(key, row.entryId, row.id, SealedBox(row.passwordNonce, row.passwordCt))
+        val bytes =
+            try {
+                EntryCipher.withUtf8(chars) { it.copyOf() }
+            } finally {
+                chars.fill('\u0000')
+            }
+        val fields = EntryFields(row.title, row.url, row.username)
+        return BackupVersion(row.id, row.versionNo, row.createdAt, fields, bytes, row.changeNote)
+    }
+
+    /** ADR-28: every password is encrypted again for this device before the short write transaction. */
+    override suspend fun replaceAll(entries: List<BackupEntry>) {
+        val versionRows =
+            withFieldKey { key ->
+                entries.flatMap { entry -> entry.versions.map { importVersion(key, entry.id, it) } }
+            }
+        val entryRows =
+            entries.map { entry ->
+                EntryEntity(entry.id, entry.versions.last().id, entry.sortIndex, entry.createdAt)
+            }
+        dao.replaceAll(entryRows, versionRows)
+    }
+
+    private fun importVersion(
+        key: ByteArray,
+        entryId: String,
+        version: BackupVersion,
+    ): EntryVersionEntity {
+        val chars = EntryCipher.decodeAndWipe(version.password.copyOf())
+        val box =
+            try {
+                cipher.seal(key, entryId, version.id, chars)
+            } finally {
+                chars.fill('\u0000')
+            }
+        return versionRow(entryId, version.id, version.fields, box, version.createdAt)
+            .copy(versionNo = version.versionNo, changeNote = version.changeNote)
     }
 
     private suspend fun seal(
