@@ -77,6 +77,12 @@ interface EntryVersions {
         entryId: String,
         versionNo: Int,
     ): CharArray?
+
+    /**
+     * Whether each version's password differs from the version before it, by version number (spec 3 ADR-20).
+     * Only the outcome leaves; no password does. Throws [VaultLockedException] when locked.
+     */
+    suspend fun passwordChanges(entryId: String): Map<Int, PasswordState>
 }
 
 /** The vault is locked: there is no fieldKey to encrypt or decrypt with. */
@@ -198,6 +204,20 @@ class EntryRepository(
         val row = dao.version(entryId, versionNo) ?: return null
         return withFieldKey { key ->
             cipher.open(key, row.entryId, row.id, SealedBox(row.passwordNonce, row.passwordCt))
+        }
+    }
+
+    /**
+     * ADR-20: one fieldKey copy for the whole history, every version decrypted oldest first and compared with the
+     * last readable one before it, each password zero-filled right after.
+     */
+    override suspend fun passwordChanges(entryId: String): Map<Int, PasswordState> {
+        val secrets = dao.versionSecrets(entryId)
+        if (secrets.isEmpty()) return emptyMap()
+        return withFieldKey { key ->
+            comparePasswords(secrets, { it.versionNo }) { secret ->
+                cipher.open(key, entryId, secret.id, SealedBox(secret.passwordNonce, secret.passwordCt))
+            }
         }
     }
 

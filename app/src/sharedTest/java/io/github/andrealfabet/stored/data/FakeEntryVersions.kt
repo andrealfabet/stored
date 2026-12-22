@@ -25,6 +25,9 @@ class FakeEntryVersions : EntryVersions {
 
     val versions = mutableMapOf<String, MutableList<Version>>()
     val tampered = mutableSetOf<String>()
+
+    /** Single versions that fail decryption, as entry id to version number. */
+    val tamperedVersions = mutableSetOf<Pair<String, Int>>()
     var locked = false
     var writes = 0
         private set
@@ -93,4 +96,14 @@ class FakeEntryVersions : EntryVersions {
     }
 
     private fun Version.info() = VersionInfo(id, versionNo, fields, at, changeNote)
+
+    override suspend fun passwordChanges(entryId: String): Map<Int, PasswordState> {
+        if (locked) throw VaultLockedException()
+        return comparePasswords(versions[entryId].orEmpty(), { it.versionNo }) { version ->
+            if (entryId in tampered || (entryId to version.versionNo) in tamperedVersions) {
+                throw AuthenticationFailedException()
+            }
+            version.password.copyOf().also { handedOut += it }
+        }
+    }
 }

@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.domain
 
+import io.github.andrealfabet.stored.crypto.constantTimeEquals
 import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.FakeEntryVersions
 import kotlinx.coroutines.runBlocking
@@ -122,10 +123,10 @@ class SaveEntryVersionTest {
 
     @Test
     fun constantTimeEqualsComparesWholeArrays() {
-        assertTrue(SaveEntryVersion.constantTimeEquals("abc".toCharArray(), "abc".toCharArray()))
-        assertFalse(SaveEntryVersion.constantTimeEquals("abc".toCharArray(), "abd".toCharArray()))
-        assertFalse(SaveEntryVersion.constantTimeEquals("abc".toCharArray(), "abcd".toCharArray()))
-        assertFalse(SaveEntryVersion.constantTimeEquals("abc".toCharArray(), CharArray(0)))
-        assertTrue(SaveEntryVersion.constantTimeEquals(CharArray(0), CharArray(0)))
+        assertTrue(constantTimeEquals("abc".toCharArray(), "abc".toCharArray()))
+        assertFalse(constantTimeEquals("abc".toCharArray(), "abd".toCharArray()))
+        assertFalse(constantTimeEquals("abc".toCharArray(), "abcd".toCharArray()))
+        assertFalse(constantTimeEquals("abc".toCharArray(), CharArray(0)))
+        assertTrue(constantTimeEquals(CharArray(0), CharArray(0)))
     }
 }
