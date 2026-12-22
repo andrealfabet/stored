@@ -22,6 +22,7 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flowOn
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
@@ -129,6 +130,9 @@ class EntryListViewModel(
     /** Delete with "Urungkan" (REQ-16.2 to REQ-16.6). */
     val deletes = UndoDeletes(viewModelScope, entries, titles::get)
 
+    /** Select mode (REQ-17). */
+    val selection = Selection()
+
     private val revealIdFlow = MutableStateFlow<String?>(null)
 
     /** Entry whose "Lihat password" popup is open, if any (REQ-15.1). The password itself is not kept here. */
@@ -143,13 +147,17 @@ class EntryListViewModel(
     private var noticeTimer: Job? = null
 
     val state: StateFlow<EntryListUiState> =
-        combine(rows, sortMode) { projections, mode ->
-            projections.forEach { titles[it.id] = it.title }
-            ListOrder.sort(projections, mode, locale())
-        }.combine(snapshotFlow { query.text.toString() }.distinctUntilChanged()) { sorted, text ->
-            listState(sorted, ListOrder.filter(sorted, text), locale())
-        }.flowOn(compute)
-            .stateIn(viewModelScope, SharingStarted.Eagerly, EntryListUiState.Loading)
+        combine(
+            combine(rows, sortMode) { projections, mode ->
+                projections.forEach { titles[it.id] = it.title }
+                ListOrder.sort(projections, mode, locale())
+            }.flowOn(compute),
+            // The search text is snapshot state: read it on the main thread only, where the field writes it.
+            snapshotFlow { query.text.toString() }.distinctUntilChanged(),
+        ) { sorted, text -> sorted to text }
+            .map { (sorted, text) ->
+                withContext(compute) { listState(sorted, ListOrder.filter(sorted, text), locale()) }
+            }.stateIn(viewModelScope, SharingStarted.Eagerly, EntryListUiState.Loading)
 
     /**
      * A tap on row [id] (REQ-14.1): the row calls this on the finger's up, without waiting to see whether a
@@ -160,6 +168,11 @@ class EntryListViewModel(
         id: String,
         timing: TapTiming? = null,
     ) {
+        // In select mode a tap selects, it never copies (REQ-14.5).
+        if (selection.active) {
+            selection.toggle(id)
+            return
+        }
         if (isSecondTap(id, timing)) {
             lastCopyTap = null
             revealIdFlow.value = id
@@ -236,6 +249,13 @@ class EntryListViewModel(
                 delay(NOTICE_MILLIS)
                 noticeFlow.value = null
             }
+    }
+
+    /** Confirmed "Hapus N entri": one soft delete for all, then Urungkan for all of them (REQ-17.5). */
+    fun deleteSelected() {
+        val ids = selection.state.value ?: return
+        selection.clear()
+        deletes.delete(ids.toList())
     }
 
     override fun onCleared() {

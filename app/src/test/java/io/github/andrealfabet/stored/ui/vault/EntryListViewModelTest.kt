@@ -34,6 +34,7 @@ class EntryListViewModelTest {
     private var copyResult: CopyResult = CopyResult.Copied
     private val trace = RecordingTrace()
     private var readResult: PasswordRead? = null
+    private val softDeleted = mutableListOf<List<String>>()
 
     @Before
     fun setUp() = Dispatchers.setMain(main)
@@ -50,6 +51,7 @@ class EntryListViewModelTest {
             EntryAccess(
                 copy = { id -> copyResult.also { if (it == CopyResult.Copied) copied += id } },
                 read = { readResult },
+                softDelete = { softDeleted += it },
             ),
             trace = trace,
             locale = root,
@@ -356,6 +358,37 @@ class EntryListViewModelTest {
             assertNull(vm.revealId.value)
             assertNull(vm.notice.value)
         }
+
+    @Test
+    fun inSelectModeATapSelectsAndNeverCopies() {
+        val vm = newVm()
+        vm.selection.start("a")
+        vm.onTap("b", tap(1_000))
+        vm.onTap("b", tap(1_100))
+        assertEquals(setOf("a"), vm.selection.state.value)
+        vm.onTap("c")
+        assertEquals(setOf("a", "c"), vm.selection.state.value)
+        assertEquals(emptyList<String>(), copied)
+        assertNull(vm.revealId.value)
+    }
+
+    @Test
+    fun deleteSelectedIsOneSoftDeleteWithOneUrungkan() {
+        val vm = newVm()
+        rows.value = listOf(projection("a", "GitHub"), projection("b", "Bank"), projection("c", "Netflix"))
+        vm.selection.start("a")
+        vm.selection.toggle("c")
+        vm.deleteSelected()
+        assertEquals(1, softDeleted.size)
+        assertEquals(setOf("a", "c"), softDeleted.single().toSet())
+        assertNull(vm.selection.state.value)
+        assertEquals(
+            setOf("a", "c"),
+            vm.deletes.state.value
+                ?.ids
+                ?.toSet(),
+        )
+    }
 
     private class RecordingTrace : PerfTrace {
         val events = mutableListOf<String>()

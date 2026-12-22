@@ -1,9 +1,6 @@
 package io.github.andrealfabet.stored.ui.vault
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.gestures.awaitFirstDown
-import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -33,8 +30,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
-import androidx.compose.ui.input.pointer.PointerInputScope
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.CustomAccessibilityAction
@@ -46,6 +44,8 @@ import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -58,19 +58,24 @@ import kotlinx.coroutines.launch
 
 private val CARD_RADIUS = 20.dp
 
-/** What a row can do: tap (copy or, on a second tap, reveal), and the swipe actions edit and delete. */
+/**
+ * What a row can do: tap (copy or, on a second tap, reveal; select in select mode), long press (select mode), and
+ * the swipe actions edit and delete.
+ */
 class RowCallbacks(
     val onTap: (TapTiming?) -> Unit = {},
     val onReveal: () -> Unit = {},
     val onEdit: () -> Unit = {},
     val onDelete: () -> Unit = {},
+    val onLongPress: () -> Unit = {},
 )
 
 /**
  * 72 dp row in the white card: avatar letter, title, "username · host", and the copy glyph, or the amber
- * "Disalin" mark for [copied] (ui-06, REQ-14.2). A tap copies on the finger's up ([detectTapOnUp], ADR-12).
+ * "Disalin" mark for [copied] (ui-06, REQ-14.2). A tap copies on the finger's up ([detectRowGestures], ADR-12).
  * Swiping left past the threshold edits, right deletes (ui-07, REQ-16.1 to REQ-16.3). TalkBack users get all of
- * it as actions on the row (REQ-16.9).
+ * it as actions on the row (REQ-16.9). With [selected] not null the list is in select mode (ui-08): a check box
+ * leads the row, a tap selects, and swiping is off (REQ-14.5, REQ-16.8).
  */
 @Composable
 internal fun EntryRowItem(
@@ -79,6 +84,7 @@ internal fun EntryRowItem(
     last: Boolean,
     copied: Boolean,
     actions: RowCallbacks,
+    selected: Boolean? = null,
 ) {
     val c = StoredTheme.colors
     val shape =
@@ -95,13 +101,13 @@ internal fun EntryRowItem(
             .background(c.surface)
             .testTag(entryRowTag(row.id)),
     ) {
-        SwipeRow(onEdit = actions.onEdit, onDelete = actions.onDelete) {
-            RowContent(row, copied, actions)
+        SwipeRow(onEdit = actions.onEdit, onDelete = actions.onDelete, enabled = selected == null) {
+            RowContent(row, copied, actions, selected)
         }
         if (!last) {
             Box(
                 Modifier
-                    .padding(start = 70.dp)
+                    .padding(start = if (selected == null) 70.dp else 106.dp)
                     .fillMaxWidth()
                     .height(1.dp)
                     .background(c.line),
@@ -115,6 +121,7 @@ private fun RowContent(
     row: EntryListRow,
     copied: Boolean,
     actions: RowCallbacks,
+    selected: Boolean?,
 ) {
     val c = StoredTheme.colors
     val labels =
@@ -123,25 +130,53 @@ private fun RowContent(
             reveal = stringResource(R.string.reveal_action),
             edit = stringResource(R.string.row_edit),
             delete = stringResource(R.string.row_delete),
+            select = stringResource(R.string.select_row, row.title),
         )
     val tap by rememberUpdatedState(actions.onTap)
+    val longPress by rememberUpdatedState(actions.onLongPress)
+    val haptics = LocalHapticFeedback.current
+    val background =
+        when {
+            selected == true -> c.selectedRow
+            copied -> c.amberTint
+            else -> c.surface
+        }
     Row(
         Modifier
             .fillMaxWidth()
             .height(72.dp)
-            .background(if (copied) c.amberTint else c.surface)
-            .pointerInput(Unit) { detectTapOnUp { tap(it) } }
-            .rowActions(labels, actions)
-            .padding(horizontal = 16.dp),
+            .background(background)
+            .pointerInput(Unit) {
+                detectRowGestures(
+                    onTap = { tap(it) },
+                    onLongPressStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                    onLongPress = { longPress() },
+                )
+            }.then(
+                if (selected == null) {
+                    Modifier.rowActions(labels, actions)
+                } else {
+                    Modifier.selectAction(labels, selected, actions)
+                },
+            ).padding(horizontal = 16.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
+        if (selected != null) SelectBox(selected)
         Avatar(row)
         RowText(row, Modifier.weight(1f))
-        if (copied) {
-            CopiedMark()
-        } else {
-            Icon(StoredIcons.Copy, contentDescription = null, tint = c.dotEmpty, modifier = Modifier.size(20.dp))
+        when {
+            selected != null -> {
+                Unit
+            }
+
+            copied -> {
+                CopiedMark()
+            }
+
+            else -> {
+                Icon(StoredIcons.Copy, contentDescription = null, tint = c.dotEmpty, modifier = Modifier.size(20.dp))
+            }
         }
     }
 }
@@ -155,6 +190,7 @@ private fun RowContent(
 private fun SwipeRow(
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    enabled: Boolean,
     content: @Composable () -> Unit,
 ) {
     // Not rememberSaveable: the list keeps saved state per key, so a row back from Urungkan would come back
@@ -170,6 +206,7 @@ private fun SwipeRow(
     SwipeToDismissBox(
         state = state,
         backgroundContent = { SwipeBackground(state.dismissDirection) },
+        gesturesEnabled = enabled,
         onDismiss = { value ->
             if (value != SwipeToDismissBoxValue.Settled && !handled) {
                 handled = true
@@ -228,47 +265,8 @@ private data class SwipeLook(
     val alignment: Alignment,
 )
 
-private class RowLabels(
-    val copy: String,
-    val reveal: String,
-    val edit: String,
-    val delete: String,
-)
-
 /** If a swiped-away row is still there after this long, its delete did not happen. */
 private const val SWIPE_BACK_MILLIS = 1_000L
-
-/**
- * One TalkBack stop per row: click = "Salin password <judul>"; "Lihat password", "Edit" and "Hapus" are custom
- * actions, because TalkBack's own double tap only activates and swiping is not available (ADR-12, REQ-16.9,
- * REQ-21.2).
- */
-private fun Modifier.rowActions(
-    labels: RowLabels,
-    actions: RowCallbacks,
-): Modifier =
-    semantics(mergeDescendants = true) {
-        role = Role.Button
-        onClick(label = labels.copy) {
-            actions.onTap(null)
-            true
-        }
-        customActions =
-            listOf(
-                CustomAccessibilityAction(labels.reveal) {
-                    actions.onReveal()
-                    true
-                },
-                CustomAccessibilityAction(labels.edit) {
-                    actions.onEdit()
-                    true
-                },
-                CustomAccessibilityAction(labels.delete) {
-                    actions.onDelete()
-                    true
-                },
-            )
-    }
 
 /** Avatar letter on its tint (ui-06). */
 @Composable
@@ -348,18 +346,3 @@ internal fun CopyAnnouncer(copiedTitle: String?) {
         },
     )
 }
-
-/**
- * Calls [onTap] as soon as the finger lifts, if it lifts before the long-press timeout and was not taken by a scroll
- * (ADR-12). Unlike `combinedClickable`, it never waits for a possible second tap, so copying is not delayed
- * (REQ-14.1). Telling a double tap apart is the ViewModel's job, from the [TapTiming] passed along.
- */
-private suspend fun PointerInputScope.detectTapOnUp(onTap: (TapTiming) -> Unit) =
-    awaitEachGesture {
-        val down = awaitFirstDown()
-        val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
-        if (up != null) {
-            up.consume()
-            onTap(TapTiming(down.uptimeMillis, up.uptimeMillis, viewConfiguration.doubleTapTimeoutMillis))
-        }
-    }

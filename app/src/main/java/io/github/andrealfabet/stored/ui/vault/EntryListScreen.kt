@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.ui.vault
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -27,12 +28,16 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -69,6 +74,12 @@ fun EntryListRoute(
     val notice by vm.notice.collectAsStateWithLifecycle()
     val revealId by vm.revealId.collectAsStateWithLifecycle()
     val undo by vm.deletes.state.collectAsStateWithLifecycle()
+    val selected by vm.selection.state.collectAsStateWithLifecycle()
+    val content = state as? EntryListUiState.Content
+    // Rows can only be selected in the list itself; anything else ends the mode.
+    LaunchedEffect(content == null, selected == null) {
+        if (content == null && selected != null) vm.selection.clear()
+    }
     EntryListScreen(
         state,
         vm.query,
@@ -82,6 +93,16 @@ fun EntryListRoute(
         onDelete = { vm.deletes.delete(listOf(it)) },
         undo = undo,
         onUndo = vm.deletes::undo,
+        onLongPress = vm.selection::start,
+        selection =
+            selected?.let { ids ->
+                SelectionUi(
+                    selected = ids,
+                    onCancel = vm.selection::clear,
+                    onSelectAll = { vm.selection.selectAll(content?.rows.orEmpty().map { it.id }) },
+                    onDelete = vm::deleteSelected,
+                )
+            },
     )
 }
 
@@ -104,8 +125,12 @@ fun EntryListScreen(
     onDelete: (String) -> Unit = {},
     undo: UndoDelete? = null,
     onUndo: () -> Unit = {},
+    onLongPress: (String) -> Unit = {},
+    selection: SelectionUi? = null,
 ) {
-    val rows = RowsActions(copiedId, onTap, reveal, onEdit, onDelete)
+    val rows =
+        RowsActions(copiedId, selection?.selected, onTap, reveal, RowEvents(onEdit, onDelete, onLongPress))
+    BackHandler(enabled = selection != null) { selection?.onCancel?.invoke() }
     Box(Modifier.fillMaxSize()) {
         when (state) {
             EntryListUiState.Loading -> {
@@ -117,7 +142,7 @@ fun EntryListScreen(
             }
 
             is EntryListUiState.Content -> {
-                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings) {
+                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, selection) {
                     EntryRows(state.rows, rows)
                 }
             }
@@ -139,9 +164,13 @@ private fun UndoSnackbar(
     onUndo: () -> Unit,
     modifier: Modifier,
 ) {
+    val count = undo.ids.size
     val message =
-        undo.title?.let { stringResource(R.string.undo_deleted_one, it) }
-            ?: stringResource(R.string.undo_deleted_unknown)
+        when {
+            count > 1 -> pluralStringResource(R.plurals.undo_deleted_many, count, count)
+            undo.title != null -> stringResource(R.string.undo_deleted_one, undo.title)
+            else -> stringResource(R.string.undo_deleted_unknown)
+        }
     StoredSnackbar(
         message,
         modifier.safeDrawingPadding().fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
@@ -150,13 +179,20 @@ private fun UndoSnackbar(
     )
 }
 
-/** What each row needs from the screen. */
-private class RowsActions(
-    val copiedId: String?,
-    val onTap: (String, TapTiming?) -> Unit,
-    val reveal: RevealActions,
+/** Swipe and long-press outcomes of a row, by entry id. */
+private class RowEvents(
     val onEdit: (String) -> Unit,
     val onDelete: (String) -> Unit,
+    val onLongPress: (String) -> Unit,
+)
+
+/** What each row needs from the screen. [selected] holds the selected ids in select mode, else null. */
+private class RowsActions(
+    val copiedId: String?,
+    val selected: Set<String>?,
+    val onTap: (String, TapTiming?) -> Unit,
+    val reveal: RevealActions,
+    val events: RowEvents,
 )
 
 @Composable
@@ -165,20 +201,27 @@ private fun EntryList(
     notice: ListNotice?,
     onAddEntry: (() -> Unit)?,
     onSettings: () -> Unit,
+    selection: SelectionUi? = null,
     body: @Composable () -> Unit,
 ) {
+    var confirming by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
             .background(StoredTheme.colors.background)
             .safeDrawingPadding(),
     ) {
-        VaultHeader(onSettings)
-        SearchField(query, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+        if (selection == null) {
+            VaultHeader(onSettings)
+            SearchField(query, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+        } else {
+            // The search stays applied while hidden, so "Pilih semua" takes only its results (REQ-17.6).
+            SelectionBar(selection.selected.size, selection.onCancel, selection.onSelectAll)
+        }
         Box(Modifier.weight(1f).fillMaxWidth()) {
             body()
-            // Hidden while the Urungkan snackbar takes its place (ui-07).
-            if (onAddEntry != null) {
+            // Hidden while the Urungkan snackbar takes its place (ui-07), and in select mode (ui-08).
+            if (onAddEntry != null && selection == null) {
                 StoredButton(
                     text = stringResource(R.string.vault_add),
                     onClick = onAddEntry,
@@ -190,6 +233,19 @@ private fun EntryList(
                 StoredSnackbar(
                     stringResource(notice.message),
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 96.dp),
+                )
+            }
+        }
+        if (selection != null) {
+            DeleteSelectedBar(selection.selected.size, onDelete = { confirming = true })
+            if (confirming) {
+                ConfirmDeleteSelected(
+                    selection.selected.size,
+                    onConfirm = {
+                        confirming = false
+                        selection.onDelete()
+                    },
+                    onDismiss = { confirming = false },
                 )
             }
         }
@@ -224,9 +280,11 @@ private fun EntryRows(
                     RowCallbacks(
                         onTap = { actions.onTap(row.id, it) },
                         onReveal = { actions.reveal.onOpen(row.id) },
-                        onEdit = { actions.onEdit(row.id) },
-                        onDelete = { actions.onDelete(row.id) },
+                        onEdit = { actions.events.onEdit(row.id) },
+                        onDelete = { actions.events.onDelete(row.id) },
+                        onLongPress = { actions.events.onLongPress(row.id) },
                     ),
+                selected = actions.selected?.let { row.id in it },
             )
         }
     }

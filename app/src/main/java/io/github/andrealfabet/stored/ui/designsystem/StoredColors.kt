@@ -30,6 +30,8 @@ data class StoredColors(
     val disabledInk: Color = Color(0xFF5E626A),
     /** Empty PIN dot ring. */
     val dotEmpty: Color = Color(0xFFA9ACB2),
+    /** Background of a selected row in select mode (ui-08). */
+    val selectedRow: Color = Color(0xFFEFEFEA),
     /** Digits in the "Lihat password" popup (ui-15); upper case is ink, lower case ink2. */
     val charDigit: Color = Color(0xFF2A4A8A),
     /** Symbols in the "Lihat password" popup (ui-15). */
