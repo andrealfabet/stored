@@ -177,4 +177,18 @@
     <string name="reveal_countdown">Tertutup otomatis dalam %1$d:%2$02d · layar tetap menyala</string>
     <string name="reveal_copy">Salin</string>
     <string name="reveal_close">Tutup</string>
+    <string name="history_title">Riwayat versi</string>
+    <string name="history_version">Versi %1$d</string>
+    <string name="history_current">Saat ini</string>
+    <string name="history_created">Dibuat</string>
+    <string name="history_changed_title">Judul diubah</string>
+    <string name="history_changed_url">URL diubah</string>
+    <string name="history_changed_username">Username diubah</string>
+    <string name="history_changed_password">Password diubah</string>
+    <string name="history_unreadable">Password tidak bisa dibaca</string>
+    <string name="history_restored_from">Dipulihkan dari versi %1$d</string>
+    <string name="history_diff">%1$s: %2$s → %3$s</string>
+    <string name="history_diff_spoken">%1$s: %2$s menjadi %3$s</string>
+    <string name="history_empty_value">(kosong)</string>
+    <string name="history_note">Memulihkan versi lama membuat versi baru. Riwayat tidak pernah ditimpa, dan password lama tidak pernah ditampilkan di sini.</string>
 </resources>

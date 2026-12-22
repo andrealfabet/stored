@@ -40,6 +40,12 @@ data class HistoryItem(
     val canRestore: Boolean get() = !current && !unreadable
 }
 
+/** What the history screen shows: the entry's current title and its cards, newest first. */
+data class EntryHistory(
+    val title: String,
+    val items: List<HistoryItem>,
+)
+
 /** `change_note` written by Pulihkan (ADR-21): `restored:<version number>`. */
 const val RESTORED_NOTE_PREFIX = "restored:"
 
@@ -48,15 +54,17 @@ fun restoredNote(versionNo: Int) = "$RESTORED_NOTE_PREFIX$versionNo"
 /**
  * The history of one entry, newest first (REQ-23), recomputed whenever a version is written. The password
  * comparison runs on [compute], off the main thread (REQ-25.2); no password leaves the repository.
+ * Emits null when the entry has no versions to show: it never existed, or it was deleted (REQ-22.5).
  */
 class ReadHistory(
     private val store: EntryVersions,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
 ) {
-    operator fun invoke(entryId: String): Flow<List<HistoryItem>> =
+    operator fun invoke(entryId: String): Flow<EntryHistory?> =
         store.observeVersions(entryId).map { versions ->
+            val newest = versions.firstOrNull() ?: return@map null
             withContext(compute) {
-                if (versions.isEmpty()) emptyList() else historyItems(versions, store.passwordChanges(entryId))
+                EntryHistory(newest.fields.title, historyItems(versions, store.passwordChanges(entryId)))
             }
         }
 }

@@ -17,6 +17,7 @@ import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.domain.CopyPassword
+import io.github.andrealfabet.stored.domain.ReadHistory
 import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
@@ -24,6 +25,8 @@ import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.editor.EditorExit
 import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
+import io.github.andrealfabet.stored.ui.history.HistoryScreen
+import io.github.andrealfabet.stored.ui.history.HistoryViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
 import io.github.andrealfabet.stored.ui.vault.EntryAccess
@@ -40,6 +43,7 @@ private object VaultRoutes {
     const val EDITOR_NEW = "editor/new"
     const val ENTRY_ID = "entryId"
     const val EDITOR_EDIT = "editor/{$ENTRY_ID}"
+    const val HISTORY = "history/{$ENTRY_ID}"
 
     fun edit(entryId: String) = "editor/$entryId"
 }
@@ -93,6 +97,19 @@ fun VaultNavHost(services: VaultServices) {
             val delete: suspend (String) -> Unit = { entries.value.softDelete(listOf(it)) }
             val vm = viewModel { EntryEditorViewModel(id, entries::value, clipboard, delete) }
             EntryEditorScreen(vm, onExit = { nav.leaveEditor(VaultRoutes.EDITOR_EDIT, it) })
+        }
+        composable(
+            VaultRoutes.HISTORY,
+            arguments = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType }),
+        ) { entry ->
+            val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
+            val vm = viewModel { HistoryViewModel(ReadHistory(entries.value)(id)) }
+            HistoryScreen(
+                vm,
+                onBack = { nav.popBackStack() },
+                // The entry was deleted meanwhile (REQ-22.5).
+                onGone = { nav.popBackStack(VaultRoutes.LIST, inclusive = false) },
+            )
         }
         composable(VaultRoutes.SETTINGS) {
             SecuritySettingsRoute(

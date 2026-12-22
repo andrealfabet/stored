@@ -202,11 +202,15 @@ interface EntryDao {
     @Query("SELECT * FROM entry_versions WHERE entry_id = :entryId ORDER BY version_no")
     suspend fun versionsOf(entryId: String): List<EntryVersionEntity>
 
-    /** Every version of an entry, newest first, without ciphertext (REQ-22.3, REQ-23.1). Emits again on writes. */
+    /**
+     * Every version of a live entry, newest first, without ciphertext (REQ-22.3, REQ-23.1). Emits again on writes,
+     * and an empty list once the entry is deleted (REQ-22.5).
+     */
     @Query(
         """
-        SELECT id, version_no, title, url, username, created_at, change_note FROM entry_versions
-        WHERE entry_id = :entryId ORDER BY version_no DESC
+        SELECT v.id, v.version_no, v.title, v.url, v.username, v.created_at, v.change_note
+        FROM entry_versions v JOIN entries e ON e.id = v.entry_id
+        WHERE v.entry_id = :entryId AND e.deleted_at IS NULL ORDER BY v.version_no DESC
         """,
     )
     fun observeVersions(entryId: String): Flow<List<VersionProjection>>

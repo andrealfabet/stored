@@ -20,7 +20,7 @@ class ReadHistoryTest {
     private val store = FakeEntryVersions()
     private val read = ReadHistory(store, Dispatchers.Unconfined)
 
-    private suspend fun history(id: String) = read(id).first()
+    private suspend fun history(id: String) = checkNotNull(read(id).first()).items
 
     private suspend fun entry(
         fields: EntryFields = EntryFields("GitHub", "github.com", "budi-dev"),
@@ -137,6 +137,22 @@ class ReadHistoryTest {
     @Test
     fun unknownEntryHasNoHistory() =
         runTest {
-            assertTrue(history("no-such-entry").isEmpty())
+            assertNull(read("no-such-entry").first())
+        }
+
+    @Test
+    fun titleIsTheCurrentVersionTitle() =
+        runTest {
+            val id = entry()
+            edit(id, EntryFields("GitHub Pro", "github.com", "budi-dev"), "one")
+            assertEquals("GitHub Pro", read(id).first()?.title)
+        }
+
+    @Test
+    fun deletedEntryEmitsNull() =
+        runTest {
+            val id = entry()
+            store.delete(id)
+            assertNull(read(id).first())
         }
 }

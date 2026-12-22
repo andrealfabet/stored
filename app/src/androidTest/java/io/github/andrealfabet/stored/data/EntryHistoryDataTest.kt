@@ -114,6 +114,16 @@ class EntryHistoryDataTest {
         }
 
     @Test
+    fun deletedEntryHasNoVersionsToShow() =
+        runBlocking {
+            val id = threeVersions()
+            repo.softDelete(listOf(id))
+            assertTrue(repo.observeVersions(id).first().isEmpty())
+            repo.restore(listOf(id))
+            assertEquals(3, repo.observeVersions(id).first().size)
+        }
+
+    @Test
     fun decryptVersionReadsTheRightVersion() =
         runBlocking {
             val id = threeVersions()
