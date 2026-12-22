@@ -8,11 +8,14 @@ import androidx.compose.runtime.getValue
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import dagger.hilt.android.AndroidEntryPoint
+import io.github.andrealfabet.stored.crypto.BackupKdfCalibrator
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
+import io.github.andrealfabet.stored.security.AutoLockObserver
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.ClipboardGuard
 import io.github.andrealfabet.stored.security.SessionManager
+import io.github.andrealfabet.stored.ui.BackupServices
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.VaultServices
@@ -37,6 +40,10 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var listPrefs: ListPrefs
 
+    @Inject lateinit var autoLock: AutoLockObserver
+
+    @Inject lateinit var backupKdf: BackupKdfCalibrator
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
@@ -49,7 +56,16 @@ class MainActivity : FragmentActivity() {
                     onboarding = { onFinished -> OnboardingFlow(session, biometricGate, onFinished) },
                     locked = { LockFlow(session, biometricGate) },
                     unlocked = {
-                        VaultNavHost(VaultServices(session, biometricGate, securityPrefs, listPrefs, clipboard))
+                        VaultNavHost(
+                            VaultServices(
+                                session,
+                                biometricGate,
+                                securityPrefs,
+                                listPrefs,
+                                clipboard,
+                                backup = BackupServices({ autoLock.allowExternalActivity() }, backupKdf),
+                            ),
+                        )
                     },
                 )
             }

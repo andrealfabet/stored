@@ -1,11 +1,15 @@
 package io.github.andrealfabet.stored.ui.settings
 
+import androidx.compose.ui.test.assertHasNoClickAction
+import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.unit.dp
 import androidx.fragment.app.FragmentActivity
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.data.AutoLockTimeout
@@ -37,7 +41,9 @@ class SecuritySettingsScreenTest {
     private val gate = FakeBiometricGate()
     private lateinit var vault: TestVault
 
-    private fun show() {
+    private var backups = 0
+
+    private fun show(data: DataActions? = null) {
         vault = TestVault(tmp.newFolder("vault"))
         runBlocking {
             vault.session.start()
@@ -45,7 +51,9 @@ class SecuritySettingsScreenTest {
             vault.prefs.update { it.copy(autoLockTimeout = AutoLockTimeout.MINUTE_1) }
         }
         compose.setContent {
-            StoredTheme { SecuritySettingsRoute(vault.session, gate, vault.prefs, onBack = {}, onChangePin = {}) }
+            StoredTheme {
+                SecuritySettingsRoute(vault.session, gate, vault.prefs, onBack = {}, onChangePin = {}, data = data)
+            }
         }
     }
 
@@ -134,5 +142,23 @@ class SecuritySettingsScreenTest {
         assertFalse(prefs().wipeAfterTenEnabled)
         compose.onNodeWithTag("settings_wipe_switch").assertIsOff()
         compose.onNodeWithText("Hapus vault setelah 10 kali gagal?").assertDoesNotExist()
+    }
+
+    /** Task 29.3: ui-11 "Data" (REQ-26.1). */
+    @Test
+    fun dataSectionOpensBackupAndShowsImportInactive() {
+        show(DataActions(onBackup = { backups++ }))
+        compose.onNodeWithText("DATA").performScrollTo().assertExists()
+        compose.onNodeWithText("Ekspor terenkripsi ke file .stored").assertExists()
+        compose.onNodeWithText("Pulihkan vault dari file .stored").assertExists()
+        compose.onNodeWithTag("settings_import").assertHasNoClickAction()
+        compose.onNodeWithTag("settings_backup").assertHeightIsAtLeast(48.dp).performClick()
+        compose.runOnIdle { assertEquals(1, backups) }
+    }
+
+    @Test
+    fun noDataSectionWithoutItsActions() {
+        show()
+        compose.onNodeWithText("DATA").assertDoesNotExist()
     }
 }

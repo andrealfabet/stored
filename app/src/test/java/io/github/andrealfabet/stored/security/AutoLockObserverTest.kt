@@ -137,4 +137,77 @@ class AutoLockObserverTest {
             o.onForeground()
             assertEquals(1, locks)
         }
+
+    @Test
+    fun filePickerGetsTwoMinutesEvenWithImmediate() =
+        runTest {
+            val o = observer(AutoLockTimeout.IMMEDIATE)
+            o.allowExternalActivity()
+            o.onBackground()
+            advanceTimeBy(119_000)
+            assertEquals(0, locks)
+            o.onForeground()
+            advanceTimeBy(600_000)
+            assertEquals(0, locks)
+        }
+
+    @Test
+    fun filePickerLocksAfterTwoMinutes() =
+        runTest {
+            val o = observer(AutoLockTimeout.SECONDS_30)
+            o.allowExternalActivity()
+            o.onBackground()
+            advanceTimeBy(120_001)
+            assertEquals(1, locks)
+        }
+
+    @Test
+    fun comingBackLateFromThePickerLocks() =
+        runTest {
+            var now = 0L
+            val o = observer(AutoLockTimeout.MINUTES_5, clock = { now })
+            o.allowExternalActivity()
+            o.onBackground()
+            now = 121_000
+            o.onForeground()
+            assertEquals(1, locks)
+        }
+
+    @Test
+    fun screenOffStillLocksBehindThePicker() =
+        runTest {
+            val o = observer(AutoLockTimeout.MINUTES_5)
+            o.allowExternalActivity()
+            screenOn = false
+            o.onBackground()
+            assertEquals(1, locks)
+            screenOn = true
+            val p = observer(AutoLockTimeout.MINUTES_5)
+            p.allowExternalActivity()
+            p.onBackground()
+            p.onScreenOff()
+            assertEquals(2, locks)
+        }
+
+    @Test
+    fun allowanceIsUsedOnce() =
+        runTest {
+            val o = observer(AutoLockTimeout.IMMEDIATE)
+            o.allowExternalActivity()
+            o.onBackground()
+            o.onForeground()
+            o.onBackground()
+            assertEquals("the second trip uses the normal timeout", 1, locks)
+        }
+
+    @Test
+    fun allowanceNotFollowedByLeavingExpires() =
+        runTest {
+            var now = 0L
+            val o = observer(AutoLockTimeout.IMMEDIATE, clock = { now })
+            o.allowExternalActivity()
+            now = 11_000
+            o.onBackground()
+            assertEquals(1, locks)
+        }
 }

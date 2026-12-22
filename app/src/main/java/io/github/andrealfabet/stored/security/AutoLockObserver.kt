@@ -30,6 +30,10 @@ import kotlinx.coroutines.launch
  *   off while already in the background is covered by the timeout only (ADR-6, STR-16).
  *
  * The timeout is read from [SecurityPrefs] continuously, so a change in Settings applies at once (REQ-9.4).
+ *
+ * [allowExternalActivity] (spec 4 ADR-29): just before Stored opens the system file picker, the next trip to the
+ * background, if it starts within a few seconds, gets [EXTERNAL_ACTIVITY_MILLIS] instead of the timeout, even with
+ * "Langsung". Screen off still locks at once. The allowance is used once and dropped on return.
  */
 class AutoLockObserver(
     private val lock: () -> Unit,
@@ -42,7 +46,10 @@ class AutoLockObserver(
         prefs.settings.map { it.autoLockTimeout }.stateIn(scope, SharingStarted.Eagerly, AutoLockTimeout.DEFAULT)
 
     private var backgroundSince: Long? = null
+    private var backgroundLimit = 0L
     private var timer: Job? = null
+    private var allowedAt: Long? = null
+    private var allowance = 0L
 
     private val screenOffReceiver =
         object : BroadcastReceiver() {
@@ -69,8 +76,14 @@ class AutoLockObserver(
 
     override fun onStart(owner: LifecycleOwner) = onForeground()
 
+    /** The system file picker is about to open (REQ-31.2). */
+    fun allowExternalActivity(maxMillis: Long = EXTERNAL_ACTIVITY_MILLIS) {
+        allowedAt = elapsedRealtime()
+        allowance = maxMillis
+    }
+
     fun onBackground() {
-        val limit = timeout.value.millis
+        val limit = takeAllowance() ?: timeout.value.millis
         if (limit == 0L || !isInteractive()) {
             timer?.cancel()
             timer = null
@@ -79,6 +92,7 @@ class AutoLockObserver(
             return
         }
         backgroundSince = elapsedRealtime()
+        backgroundLimit = limit
         timer?.cancel()
         timer =
             scope.launch {
@@ -88,12 +102,28 @@ class AutoLockObserver(
     }
 
     fun onForeground() {
+        allowedAt = null
         timer?.cancel()
         timer = null
         val since = backgroundSince ?: return
         backgroundSince = null
-        if (elapsedRealtime() - since > timeout.value.millis) lock()
+        if (elapsedRealtime() - since > backgroundLimit) lock()
+    }
+
+    /** The allowance, if one was given just now; it is used up either way. */
+    private fun takeAllowance(): Long? {
+        val at = allowedAt ?: return null
+        allowedAt = null
+        return allowance.takeIf { elapsedRealtime() - at <= ALLOWANCE_WINDOW_MILLIS }
     }
 
     fun onScreenOff() = lock()
+
+    companion object {
+        /** How long the vault stays open behind the system file picker (REQ-31.2). */
+        const val EXTERNAL_ACTIVITY_MILLIS = 120_000L
+
+        /** An allowance not followed by going to the background this soon is dropped. */
+        const val ALLOWANCE_WINDOW_MILLIS = 10_000L
+    }
 }

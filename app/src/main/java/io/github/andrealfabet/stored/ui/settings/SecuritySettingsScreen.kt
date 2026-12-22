@@ -46,8 +46,9 @@ import io.github.andrealfabet.stored.ui.designsystem.secure.SecureAlertDialog
 import io.github.andrealfabet.stored.ui.designsystem.secure.SecureBottomSheet
 
 /**
- * ui-11, Security section: fingerprint, Ganti PIN, Kunci otomatis, Hapus clipboard (spec 2, task 19.3), Hapus vault
- * setelah 10 kali gagal. The Data section comes with spec 4.
+ * ui-11: the Security section (fingerprint, Ganti PIN, Kunci otomatis, Hapus clipboard, Hapus vault setelah 10 kali
+ * gagal) and the Data section of spec 4 (REQ-26.1). [data] is null where there is no Data section, as in tests of the
+ * Security section alone.
  */
 @Composable
 fun SecuritySettingsScreen(
@@ -55,6 +56,7 @@ fun SecuritySettingsScreen(
     actions: SecuritySettingsActions,
     onBack: () -> Unit,
     onChangePin: () -> Unit,
+    data: DataActions? = null,
 ) {
     val c = StoredTheme.colors
     val t = StoredTheme.typography
@@ -81,13 +83,13 @@ fun SecuritySettingsScreen(
                 modifier = Modifier.semantics { heading() },
             )
         }
-        Text(
-            stringResource(R.string.settings_section_security).uppercase(),
-            style = t.label,
-            color = c.ink3,
-            modifier = Modifier.padding(start = 20.dp, end = 20.dp, top = 12.dp, bottom = 8.dp).semantics { heading() },
-        )
+        SectionHeading(stringResource(R.string.settings_section_security))
         SecurityCard(state, actions, onChangePin)
+        if (data != null) {
+            SectionHeading(stringResource(R.string.settings_section_data))
+            DataCard(data)
+        }
+        Spacer(Modifier.height(24.dp))
     }
     if (state.autoLockSheetOpen) {
         ChoiceSheet(
@@ -239,60 +241,6 @@ private fun BiometricRow(
             modifier = Modifier.testTag("settings_biometric_switch"),
         )
     }
-}
-
-@Composable
-private fun SettingsRow(
-    icon: ImageVector,
-    title: String,
-    subtitle: String? = null,
-    onClick: (() -> Unit)? = null,
-    tag: String? = null,
-    trailing: @Composable () -> Unit,
-) {
-    val c = StoredTheme.colors
-    val t = StoredTheme.typography
-    Row(
-        Modifier
-            .fillMaxWidth()
-            .heightIn(min = 64.dp)
-            .then(if (onClick != null) Modifier.clickable(role = Role.Button, onClick = onClick) else Modifier)
-            .then(if (tag != null) Modifier.testTag(tag) else Modifier)
-            .padding(horizontal = 16.dp, vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Icon(icon, contentDescription = null, tint = c.ink2, modifier = Modifier.size(22.dp))
-        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(title, style = t.body, fontWeight = FontWeight.Medium, color = c.ink)
-            if (subtitle != null) Text(subtitle, style = t.caption, color = c.ink3)
-        }
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) { trailing() }
-    }
-}
-
-@Composable
-private fun Chevron() {
-    Icon(
-        StoredIcons.ChevronRight,
-        contentDescription = null,
-        tint = StoredTheme.colors.ink3,
-        modifier = Modifier.size(18.dp),
-    )
-}
-
-@Composable
-private fun RowDivider() {
-    Spacer(
-        Modifier
-            .padding(start = 52.dp)
-            .fillMaxWidth()
-            .height(1.dp)
-            .background(StoredTheme.colors.line),
-    )
 }
 
 private fun AutoLockTimeout.label(): Int =

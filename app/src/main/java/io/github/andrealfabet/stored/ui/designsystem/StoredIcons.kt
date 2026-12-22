@@ -73,6 +73,12 @@ object StoredIcons {
     val Key = icon("Key", "M4 15a4 4 0 1 0 8 0a4 4 0 1 0-8 0", "M11 12l9-9M16 7l3 3")
     val Shield = icon("Shield", "M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z")
 
+    /** Arrow out of a tray: "Backup vault" (ui-11, ui-12). */
+    val Upload = icon("Upload", "M12 15V3M7 8l5-5 5 5", "M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4")
+
+    /** Arrow into a tray: "Import backup" (ui-11). */
+    val Download = icon("Download", "M12 3v12M7 10l5 5 5-5", "M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4")
+
     private fun icon(
         name: String,
         vararg paths: String,
