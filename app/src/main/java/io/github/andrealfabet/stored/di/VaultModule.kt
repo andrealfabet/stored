@@ -9,6 +9,7 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import io.github.andrealfabet.stored.crypto.AndroidKeystoreKeys
+import io.github.andrealfabet.stored.crypto.BackupKdfCalibrator
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
 import io.github.andrealfabet.stored.crypto.KeystoreKeys
 import io.github.andrealfabet.stored.data.DataStoreListPrefs
@@ -103,6 +104,11 @@ object VaultModule {
         storage: VaultStorage,
         limiter: AttemptLimiter,
     ) = SessionManager(hierarchy, storage, limiter, trace = AndroidPerfTrace())
+
+    /** One per process, so the Argon2id sample of a backup is taken once per session (spec 4 ADR-25). */
+    @Provides
+    @Singleton
+    fun backupKdfCalibrator() = BackupKdfCalibrator()
 
     @Provides
     @Singleton

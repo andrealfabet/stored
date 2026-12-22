@@ -69,7 +69,7 @@ fun StoredFormTextField(
 /**
  * Password field (REQ-13.4, REQ-13.5): hidden by default, shown only while the eye button is on. Uses
  * `KeyboardType.Password`, autocorrect off, and [NoPersonalizedLearning]. [trailing] comes after the eye button;
- * [supportingText] is a grey line under the field.
+ * [supportingText] is a grey line under the field, replaced by [error] in red, with a red frame, when set.
  *
  * While hidden, accessibility gets one bullet per character instead of the text, as a platform password EditText
  * does; `BasicSecureTextField` alone hands the real text to every accessibility service (STR-26). With the eye on,
@@ -81,6 +81,7 @@ fun StoredSecureTextField(
     label: String,
     modifier: Modifier = Modifier,
     supportingText: String? = null,
+    error: String? = null,
     trailing: (@Composable () -> Unit)? = null,
 ) {
     val interaction = remember { MutableInteractionSource() }
@@ -104,15 +105,21 @@ fun StoredSecureTextField(
                         if (masked != null) editableText = masked
                     },
                 decorator = { inner ->
-                    FieldFrame(focused, error = false, inner = inner) {
+                    FieldFrame(focused, error = error != null, inner = inner) {
                         EyeButton(visible) { visible = !visible }
                         trailing?.invoke()
                     }
                 },
             )
         }
-        if (supportingText != null) {
-            Text(supportingText, style = StoredTheme.typography.caption, color = StoredTheme.colors.ink3)
+        when {
+            error != null -> {
+                Text(error, style = StoredTheme.typography.caption, color = StoredTheme.colors.danger)
+            }
+
+            supportingText != null -> {
+                Text(supportingText, style = StoredTheme.typography.caption, color = StoredTheme.colors.ink3)
+            }
         }
     }
 }

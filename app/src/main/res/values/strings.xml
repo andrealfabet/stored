@@ -200,4 +200,24 @@
         <item quantity="other">Versi %1$d sama dengan versi saat ini</item>
     </plurals>
     <string name="history_failed_message">Versi belum dipulihkan. Coba lagi.</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_backup">Backup vault</string>
+    <string name="settings_backup_hint">Ekspor terenkripsi ke file .stored</string>
+    <string name="settings_import">Import backup</string>
+    <string name="settings_import_hint">Pulihkan vault dari file .stored</string>
+    <string name="backup_title">Backup vault</string>
+    <string name="backup_intro_start">Semua entri beserta riwayat versinya diekspor ke satu file </string>
+    <string name="backup_intro_end"> yang terenkripsi.</string>
+    <string name="backup_password">Password backup</string>
+    <string name="backup_password_hint">Minimal 12 karakter, berbeda dari PIN.</string>
+    <string name="backup_password_repeat">Ulangi password backup</string>
+    <string name="backup_match">Cocok</string>
+    <string name="backup_warning">Password backup tidak bisa dipulihkan. Tanpa password ini, file backup tidak bisa dibuka oleh siapa pun, termasuk Stored.</string>
+    <string name="backup_confirm">Saya sudah menyimpan password backup ini di tempat aman</string>
+    <string name="backup_save">Pilih lokasi dan simpan</string>
+    <string name="backup_working">Membuat backup…</string>
+    <string name="backup_saved">Backup tersimpan</string>
+    <string name="backup_failed">Backup gagal dibuat. Coba lagi.</string>
+    <string name="backup_unreadable">Backup gagal: ada data yang tidak bisa dibaca.</string>
+    <string name="backup_same_as_pin">Password backup harus berbeda dari PIN.</string>
 </resources>
