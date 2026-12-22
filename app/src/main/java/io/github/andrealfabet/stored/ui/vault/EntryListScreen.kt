@@ -49,6 +49,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.ui.designsystem.NoPersonalizedLearning
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
@@ -75,6 +76,7 @@ fun EntryListRoute(
     val revealId by vm.revealId.collectAsStateWithLifecycle()
     val undo by vm.deletes.state.collectAsStateWithLifecycle()
     val selected by vm.selection.state.collectAsStateWithLifecycle()
+    val sortMode by vm.order.mode.collectAsStateWithLifecycle()
     val content = state as? EntryListUiState.Content
     // Rows can only be selected in the list itself; anything else ends the mode.
     LaunchedEffect(content == null, selected == null) {
@@ -94,6 +96,7 @@ fun EntryListRoute(
         undo = undo,
         onUndo = vm.deletes::undo,
         onLongPress = vm.selection::start,
+        order = SortUi(sortMode, vm.order::choose),
         selection =
             selected?.let { ids ->
                 SelectionUi(
@@ -109,7 +112,7 @@ fun EntryListRoute(
 /**
  * The `vault` route (REQ-11.1, REQ-11.2, REQ-12): nothing while the first rows load, ui-05 without live entries,
  * ui-06 otherwise, with the search field over [query]. The "Urungkan" snackbar for [undo] shows over every state,
- * since deleting the last entry leads to ui-05 (REQ-16.2). Select mode, sort chip and drag arrive in 21.6 to 22.3.
+ * since deleting the last entry leads to ui-05 (REQ-16.2). The "Urutan" chip opens the order sheet (REQ-18.1).
  */
 @Composable
 fun EntryListScreen(
@@ -127,6 +130,7 @@ fun EntryListScreen(
     onUndo: () -> Unit = {},
     onLongPress: (String) -> Unit = {},
     selection: SelectionUi? = null,
+    order: SortUi = SortUi(),
 ) {
     val rows =
         RowsActions(copiedId, selection?.selected, onTap, reveal, RowEvents(onEdit, onDelete, onLongPress))
@@ -142,13 +146,13 @@ fun EntryListScreen(
             }
 
             is EntryListUiState.Content -> {
-                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, selection) {
+                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, order, selection) {
                     EntryRows(state.rows, rows)
                 }
             }
 
             EntryListUiState.NoMatch -> {
-                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings) { NoMatch() }
+                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, order) { NoMatch() }
             }
         }
         if (undo != null) {
@@ -201,10 +205,12 @@ private fun EntryList(
     notice: ListNotice?,
     onAddEntry: (() -> Unit)?,
     onSettings: () -> Unit,
+    order: SortUi,
     selection: SelectionUi? = null,
     body: @Composable () -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
+    var sorting by remember { mutableStateOf(false) }
     Column(
         Modifier
             .fillMaxSize()
@@ -213,7 +219,18 @@ private fun EntryList(
     ) {
         if (selection == null) {
             VaultHeader(onSettings)
-            SearchField(query, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
+            SearchField(query, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp))
+            SortChip(order.mode, onClick = { sorting = true }, Modifier.padding(start = 16.dp, bottom = 6.dp))
+            if (sorting) {
+                SortSheet(
+                    order.mode,
+                    onChoose = {
+                        sorting = false
+                        order.onChoose(it)
+                    },
+                    onDismiss = { sorting = false },
+                )
+            }
         } else {
             // The search stays applied while hidden, so "Pilih semua" takes only its results (REQ-17.6).
             SelectionBar(selection.selected.size, selection.onCancel, selection.onSelectAll)
@@ -289,6 +306,12 @@ private fun EntryRows(
         }
     }
 }
+
+/** The saved list order and how to change it (REQ-18.1 to REQ-18.4). */
+class SortUi(
+    val mode: SortMode = SortMode.DEFAULT,
+    val onChoose: (SortMode) -> Unit = {},
+)
 
 /** What the "Lihat password" popup needs from the list (REQ-15). [openId] is the entry it is open for. */
 class RevealActions(

@@ -4,6 +4,8 @@ import androidx.compose.ui.semantics.SemanticsActions
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onAllNodesWithTag
+import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -11,11 +13,11 @@ import androidx.compose.ui.test.performTouchInput
 import androidx.compose.ui.test.swipeLeft
 import androidx.compose.ui.test.swipeRight
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.data.InMemoryListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Rule
 import org.junit.Test
@@ -62,11 +64,19 @@ class EntryListSwipeTest {
     private fun calls(): List<String> = synchronized(calls) { calls.toList() }
 
     private fun show() {
-        val vm = EntryListViewModel(rows, flowOf(SortMode.AZ), access)
+        val vm = EntryListViewModel(rows, InMemoryListPrefs(SortMode.AZ), access)
         compose.setContent {
             StoredTheme { EntryListRoute(vm, onAddEntry = {}, onSettings = {}, onEdit = { edits += it }) }
         }
+        awaitList()
     }
+
+    /** Rows are sorted off the main thread, which the test's idling does not wait for. */
+    private fun awaitList() =
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Vault masih kosong").fetchSemanticsNodes().isNotEmpty()
+        }
 
     private fun row(id: String) = compose.onNodeWithTag(entryRowTag(id))
 

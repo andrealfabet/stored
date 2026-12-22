@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.ListOrder
@@ -105,7 +106,7 @@ const val COPY_TRACE = "stored.copy"
  */
 class EntryListViewModel(
     rows: Flow<List<EntryRowProjection>>,
-    sortMode: Flow<SortMode>,
+    prefs: ListPrefs,
     private val entries: EntryAccess = EntryAccess(),
     private val trace: PerfTrace = PerfTrace.None,
     private val locale: () -> Locale = Locale::getDefault,
@@ -133,6 +134,9 @@ class EntryListViewModel(
     /** Select mode (REQ-17). */
     val selection = Selection()
 
+    /** "Urutan: <mode>" and its sheet (REQ-18.1 to REQ-18.4). */
+    val order = SortChoice(viewModelScope, prefs)
+
     private val revealIdFlow = MutableStateFlow<String?>(null)
 
     /** Entry whose "Lihat password" popup is open, if any (REQ-15.1). The password itself is not kept here. */
@@ -148,7 +152,7 @@ class EntryListViewModel(
 
     val state: StateFlow<EntryListUiState> =
         combine(
-            combine(rows, sortMode) { projections, mode ->
+            combine(rows, prefs.sortMode) { projections, mode ->
                 projections.forEach { titles[it.id] = it.title }
                 ListOrder.sort(projections, mode, locale())
             }.flowOn(compute),

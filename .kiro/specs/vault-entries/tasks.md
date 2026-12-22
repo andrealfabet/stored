@@ -50,7 +50,7 @@ Legenda: `[ ]` belum, `[x]` selesai.
 
 ## STR-22 Urutan daftar · `feature/STR-22-list-order`
 
-- [ ] **22.1 Chip dan bottom sheet Urutan.** Chip "Urutan: <mode>" (label "Ubah urutan, saat ini <mode>") membuka `SecureBottomSheet` "Urutkan daftar" sesuai `ui-17` dengan A-Z, Z-A, Terakhir diubah, Manual; pilihan langsung berlaku dan tersimpan di `ListPrefs`. Test: window sheet punya `FLAG_SECURE`; pilihan tersimpan dan dipakai setelah lock-unlock. _REQ-18.1 sampai REQ-18.4, REQ-21.2_
+- [x] **22.1 Chip dan bottom sheet Urutan.** Chip "Urutan: <mode>" (label "Ubah urutan, saat ini <mode>") membuka `SecureBottomSheet` "Urutkan daftar" sesuai `ui-17` dengan A-Z, Z-A, Terakhir diubah, Manual; pilihan langsung berlaku dan tersimpan di `ListPrefs`. Test: window sheet punya `FLAG_SECURE`; pilihan tersimpan dan dipakai setelah lock-unlock. _REQ-18.1 sampai REQ-18.4, REQ-21.2_
 - [ ] **22.2 Seret-urutkan.** `ReorderState` (ADR-13): tekan lama + gerak melewati slop mengangkat baris (garis + bayangan, `ui-16`), baris lain bergeser dengan `animateItem`, gulir otomatis dekat tepi, `applyManualOrder` sekali saat dilepas. Test Compose UI: baris pindah ke posisi tujuan, repository dipanggil tepat sekali, tekan lama tanpa gerak tetap masuk mode pilih. _REQ-18.5, REQ-18.6, REQ-18.10_
 - [ ] **22.3 Seret pertama, pencarian, aksi TalkBack.** Seret saat mode bukan Manual: snapshot `sort_index` + mode, ganti ke Manual dari urutan yang tampil, snackbar "Urutan diubah ke Manual" / "Urungkan" yang mengembalikan keduanya; seret nonaktif saat mencari; aksi "Pindah ke atas"/"Pindah ke bawah" dengan pengumuman posisi baru. Test Compose UI untuk setiap kriteria. _REQ-18.7 sampai REQ-18.9_
 

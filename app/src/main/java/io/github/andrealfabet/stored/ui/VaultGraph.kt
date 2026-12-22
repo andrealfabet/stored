@@ -127,7 +127,7 @@ private fun listViewModel(
     services: VaultServices,
 ) = EntryListViewModel(
     repository.observeRows(),
-    services.listPrefs.sortMode,
+    services.listPrefs,
     EntryAccess(
         copy = CopyPassword(repository, services.clipboard)::invoke,
         read = repository::readForReveal,
