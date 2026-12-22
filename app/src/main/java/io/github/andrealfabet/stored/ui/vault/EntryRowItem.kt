@@ -75,6 +75,13 @@ class RowCallbacks(
     val onEdit: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onLongPress: () -> Unit = {},
+    val moves: RowMoves = RowMoves(),
+)
+
+/** TalkBack moves by one place; null where the row cannot move that way (REQ-18.9). */
+class RowMoves(
+    val up: (() -> Unit)? = null,
+    val down: (() -> Unit)? = null,
 )
 
 /**
@@ -144,6 +151,7 @@ private fun RowContent(
             edit = stringResource(R.string.row_edit),
             delete = stringResource(R.string.row_delete),
             select = stringResource(R.string.select_row, row.title),
+            moves = stringResource(R.string.move_up) to stringResource(R.string.move_down),
         )
     val tap by rememberUpdatedState(actions.onTap)
     val longPress by rememberUpdatedState(actions.onLongPress)
@@ -366,6 +374,18 @@ private fun CopiedMark() {
             color = c.ink,
         )
     }
+}
+
+/** Says "<judul> di posisi N" to TalkBack after a move (REQ-18.9); a live region apart from the rows. */
+@Composable
+internal fun MoveAnnouncer(moved: Pair<String, Int>?) {
+    val text = moved?.let { (title, position) -> stringResource(R.string.move_announce, title, position) }.orEmpty()
+    Box(
+        Modifier.size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = text
+        },
+    )
 }
 
 /**

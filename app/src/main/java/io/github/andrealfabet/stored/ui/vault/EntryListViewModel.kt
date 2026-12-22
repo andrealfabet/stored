@@ -60,7 +60,7 @@ sealed interface PasswordRead {
 /**
  * What the list may do to entries. [copy] hands a password to the clipboard (CopyPassword) and [read] decrypts
  * one for the popup; neither leaves plaintext in the ViewModel. [softDelete], [restore] and [purge] are the
- * repository's delete steps (ADR-15); [applyManualOrder] writes a dragged order (ADR-13).
+ * repository's delete steps (ADR-15); [order] is the manual order (REQ-18).
  */
 class EntryAccess(
     val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
@@ -68,7 +68,17 @@ class EntryAccess(
     val softDelete: suspend (List<String>) -> Unit = {},
     val restore: suspend (List<String>) -> Unit = {},
     val purge: suspend (List<String>) -> Unit = {},
-    val applyManualOrder: suspend (List<String>) -> Unit = {},
+    val order: ManualOrderAccess = ManualOrderAccess(),
+)
+
+/**
+ * The manual order in the database: [apply] writes a dragged order in one transaction (ADR-13); [snapshot] and
+ * [restore] keep and put back every `sort_index` for "Urungkan" (REQ-18.7).
+ */
+class ManualOrderAccess(
+    val apply: suspend (List<String>) -> Unit = {},
+    val snapshot: suspend () -> Map<String, Long> = { emptyMap() },
+    val restore: suspend (Map<String, Long>) -> Unit = {},
 )
 
 /** One-off message over the list. */
@@ -136,7 +146,7 @@ class EntryListViewModel(
     val selection = Selection()
 
     /** "Urutan: <mode>" and its sheet (REQ-18.1 to REQ-18.4). */
-    val order = SortChoice(viewModelScope, prefs, entries.applyManualOrder)
+    val order = SortChoice(viewModelScope, prefs, entries.order)
 
     private val revealIdFlow = MutableStateFlow<String?>(null)
 

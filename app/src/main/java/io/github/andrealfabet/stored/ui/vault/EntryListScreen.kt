@@ -88,7 +88,10 @@ fun EntryListRoute(
     val undo by vm.deletes.state.collectAsStateWithLifecycle()
     val selected by vm.selection.state.collectAsStateWithLifecycle()
     val sortMode by vm.order.mode.collectAsStateWithLifecycle()
+    val orderUndo by vm.order.undo.collectAsStateWithLifecycle()
     val content = state as? EntryListUiState.Content
+    // A new delete takes the snackbar's place; the order change then stays.
+    LaunchedEffect(undo) { if (undo != null) vm.order.dismissUndo() }
     // Rows can only be selected in the list itself; anything else ends the mode.
     LaunchedEffect(content == null, selected == null) {
         if (content == null && selected != null) vm.selection.clear()
@@ -107,7 +110,7 @@ fun EntryListRoute(
         undo = undo,
         onUndo = vm.deletes::undo,
         onLongPress = vm.selection::start,
-        order = SortUi(sortMode, vm.order::choose, vm.order::dropped),
+        order = SortUi(sortMode, vm.order::choose, vm.order::dropped, orderUndo != null, vm.order::undo),
         selection =
             selected?.let { ids ->
                 SelectionUi(
@@ -143,14 +146,17 @@ fun EntryListScreen(
     selection: SelectionUi? = null,
     order: SortUi = SortUi(),
 ) {
+    // While searching, rows cannot be dragged or moved; a long press still selects (REQ-18.8).
+    val searching = query.text.isNotEmpty()
     val rows =
         RowsActions(
             copiedId,
             selection?.selected,
             onTap,
             reveal,
-            RowEvents(onEdit, onDelete, onLongPress, order.onDropped),
+            RowEvents(onEdit, onDelete, onLongPress, order.onDropped.takeUnless { searching }),
         )
+    val snackbar = undo != null || order.changed
     val listState = rememberLazyListState()
     val reorder = rememberReorderState(listState)
     BackHandler(enabled = selection != null) { selection?.onCancel?.invoke() }
@@ -166,7 +172,7 @@ fun EntryListScreen(
 
             is EntryListUiState.Content -> {
                 val dragging = reorder.draggingId != null
-                val add = onAddEntry.takeIf { undo == null && !dragging }
+                val add = onAddEntry.takeIf { !snackbar && !dragging }
                 EntryList(query, notice, add, onSettings, order, selection) {
                     EntryRows(state.rows, rows, listState, reorder)
                     if (dragging) ReorderHint(Modifier.align(Alignment.BottomCenter))
@@ -174,35 +180,21 @@ fun EntryListScreen(
             }
 
             EntryListUiState.NoMatch -> {
-                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, order) { NoMatch() }
+                EntryList(query, notice, onAddEntry.takeIf { !snackbar }, onSettings, order) { NoMatch() }
             }
         }
-        if (undo != null) {
-            UndoSnackbar(undo, onUndo, Modifier.align(Alignment.BottomCenter))
+        when {
+            // The newest of the two takes the place: a delete dismisses the order change (see EntryListRoute).
+            order.changed -> {
+                val message = stringResource(R.string.order_changed)
+                BottomSnackbar(message, order.onUndoChange, Modifier.align(Alignment.BottomCenter))
+            }
+
+            undo != null -> {
+                UndoSnackbar(undo, onUndo, Modifier.align(Alignment.BottomCenter))
+            }
         }
     }
-}
-
-/** "<judul> dihapus" with "Urungkan", where the Tambah button sits (ui-07). */
-@Composable
-private fun UndoSnackbar(
-    undo: UndoDelete,
-    onUndo: () -> Unit,
-    modifier: Modifier,
-) {
-    val count = undo.ids.size
-    val message =
-        when {
-            count > 1 -> pluralStringResource(R.plurals.undo_deleted_many, count, count)
-            undo.title != null -> stringResource(R.string.undo_deleted_one, undo.title)
-            else -> stringResource(R.string.undo_deleted_unknown)
-        }
-    StoredSnackbar(
-        message,
-        modifier.safeDrawingPadding().fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
-        actionLabel = stringResource(R.string.undo_action),
-        onAction = onUndo,
-    )
 }
 
 /** Swipe and long-press outcomes of a row, by entry id. */
@@ -210,7 +202,8 @@ private class RowEvents(
     val onEdit: (String) -> Unit,
     val onDelete: (String) -> Unit,
     val onLongPress: (String) -> Unit,
-    val onDropped: (List<String>) -> Unit,
+    /** Null while rows cannot be reordered (searching). */
+    val onDropped: ((List<String>) -> Unit)?,
 )
 
 /** What each row needs from the screen. [selected] holds the selected ids in select mode, else null. */
@@ -306,6 +299,9 @@ private fun EntryRows(
     reorder: ReorderState,
 ) {
     CopyAnnouncer(rows.firstOrNull { it.id == actions.copiedId }?.title)
+    var moved by remember { mutableStateOf<Pair<String, Int>?>(null) }
+    MoveAnnouncer(moved)
+    val announce: (EntryListRow, Int) -> Unit = { row, position -> moved = row.title to position }
     RevealFor(rows, actions.reveal)
     LaunchedEffect(rows) { reorder.settled(rows.map { it.id }) }
     val byId = rows.associateBy { it.id }
@@ -329,7 +325,7 @@ private fun EntryRows(
             contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
         ) {
             itemsIndexed(shown, key = { _, row -> row.id }) { index, row ->
-                ListItem(row, index == 0, index == shown.lastIndex, actions, reorder) { shown.map { it.id } }
+                ListItem(row, index, { shown.map { it.id } }, actions, reorder, announce)
             }
         }
         // The lifted row is drawn over the list at the finger, apart from its slot (ui-16, ADR-13).
@@ -342,20 +338,35 @@ private fun EntryRows(
 
 private val SLIDE = tween<IntOffset>(durationMillis = 150, easing = LinearOutSlowInEasing)
 
-/** One row of the list, with its drag hooks; [ids] gives the order on screen when a drag starts. */
+/**
+ * One row of the list, with its drag hooks and its TalkBack moves; [ids] gives the order on screen. A move acts
+ * like a drag by one place (REQ-18.9) and [announce]s the row's new position.
+ */
 @Composable
 private fun LazyItemScope.ListItem(
     row: EntryListRow,
-    first: Boolean,
-    last: Boolean,
+    index: Int,
+    ids: () -> List<String>,
     actions: RowsActions,
     reorder: ReorderState,
-    ids: () -> List<String>,
+    announce: (EntryListRow, Int) -> Unit,
 ) {
+    // Reordering is off in select mode (REQ-16.8) and while searching (REQ-18.8).
+    val drop = actions.events.onDropped.takeIf { actions.selected == null }
+    val count = ids().size
+
+    fun move(by: Int): (() -> Unit)? =
+        drop?.takeIf { index + by in 0 until count }?.let { onDropped ->
+            {
+                val order = ids().toMutableList().apply { add(index + by, removeAt(index)) }
+                onDropped(order)
+                announce(row, index + by + 1)
+            }
+        }
     EntryRowItem(
         row,
-        first = first,
-        last = last,
+        first = index == 0,
+        last = index == count - 1,
         copied = row.id == actions.copiedId,
         actions =
             RowCallbacks(
@@ -364,19 +375,17 @@ private fun LazyItemScope.ListItem(
                 onEdit = { actions.events.onEdit(row.id) },
                 onDelete = { actions.events.onDelete(row.id) },
                 onLongPress = { actions.events.onLongPress(row.id) },
+                moves = RowMoves(up = move(-1), down = move(1)),
             ),
         selected = actions.selected?.let { row.id in it },
         drag =
             RowDrag(
-                // No drag in select mode (REQ-16.8).
                 handlers =
-                    if (actions.selected == null) {
+                    drop?.let { onDropped ->
                         RowDragHandlers(
                             onStart = { reorder.start(row.id, ids()) },
-                            onEnd = { reorder.end()?.let(actions.events.onDropped) },
+                            onEnd = { reorder.end()?.let(onDropped) },
                         )
-                    } else {
-                        null
                     },
                 lifted = reorder.draggingId == row.id,
             ),
@@ -391,6 +400,9 @@ class SortUi(
     val onChoose: (SortMode) -> Unit = {},
     /** A drag ended with the rows in this order (REQ-18.6). */
     val onDropped: (List<String>) -> Unit = {},
+    /** "Urutan diubah ke Manual" is on screen (REQ-18.7). */
+    val changed: Boolean = false,
+    val onUndoChange: () -> Unit = {},
 )
 
 /** What the "Lihat password" popup needs from the list (REQ-15). [openId] is the entry it is open for. */

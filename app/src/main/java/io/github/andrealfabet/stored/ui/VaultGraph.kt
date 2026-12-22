@@ -29,6 +29,7 @@ import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
 import io.github.andrealfabet.stored.ui.vault.EntryAccess
 import io.github.andrealfabet.stored.ui.vault.EntryListRoute
 import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
+import io.github.andrealfabet.stored.ui.vault.ManualOrderAccess
 import io.github.andrealfabet.stored.ui.vault.readForReveal
 
 /** Routes inside an open vault. The whole graph is dropped on lock (StoredRoot). */
@@ -134,7 +135,12 @@ private fun listViewModel(
         softDelete = { repository.softDelete(it) },
         restore = { repository.restore(it) },
         purge = { repository.purge(it) },
-        applyManualOrder = { repository.applyManualOrder(it) },
+        order =
+            ManualOrderAccess(
+                apply = { repository.applyManualOrder(it) },
+                snapshot = repository::sortIndexes,
+                restore = { repository.restoreSortIndexes(it) },
+            ),
     ),
     // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
     trace = AndroidPerfTrace(),
