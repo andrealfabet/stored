@@ -27,6 +27,25 @@ data class SortIndexRow(
     @ColumnInfo(name = "sort_index") val sortIndex: Long,
 )
 
+/** One version for the history screen, without the password columns (spec 3 design.md section 4). */
+data class VersionProjection(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "version_no") val versionNo: Int,
+    @ColumnInfo(name = "title") val title: String,
+    @ColumnInfo(name = "url") val url: String?,
+    @ColumnInfo(name = "username") val username: String?,
+    @ColumnInfo(name = "created_at") val createdAt: Long,
+    @ColumnInfo(name = "change_note") val changeNote: String?,
+)
+
+/** The encrypted password of one version, for comparing versions (spec 3 ADR-20). */
+class VersionSecret(
+    @ColumnInfo(name = "id") val id: String,
+    @ColumnInfo(name = "version_no") val versionNo: Int,
+    @ColumnInfo(name = "password_ct") val passwordCt: ByteArray,
+    @ColumnInfo(name = "password_nonce") val passwordNonce: ByteArray,
+)
+
 @Dao
 @Suppress("TooManyFunctions") // Room maps one query to one function; spec 2 needs one per list operation.
 interface EntryDao {
@@ -182,4 +201,29 @@ interface EntryDao {
 
     @Query("SELECT * FROM entry_versions WHERE entry_id = :entryId ORDER BY version_no")
     suspend fun versionsOf(entryId: String): List<EntryVersionEntity>
+
+    /** Every version of an entry, newest first, without ciphertext (REQ-22.3, REQ-23.1). Emits again on writes. */
+    @Query(
+        """
+        SELECT id, version_no, title, url, username, created_at, change_note FROM entry_versions
+        WHERE entry_id = :entryId ORDER BY version_no DESC
+        """,
+    )
+    fun observeVersions(entryId: String): Flow<List<VersionProjection>>
+
+    /** The encrypted password of every version, oldest first (REQ-23.6). */
+    @Query(
+        """
+        SELECT id, version_no, password_ct, password_nonce FROM entry_versions
+        WHERE entry_id = :entryId ORDER BY version_no
+        """,
+    )
+    suspend fun versionSecrets(entryId: String): List<VersionSecret>
+
+    /** One version by its number (REQ-24.2). */
+    @Query("SELECT * FROM entry_versions WHERE entry_id = :entryId AND version_no = :versionNo")
+    suspend fun version(
+        entryId: String,
+        versionNo: Int,
+    ): EntryVersionEntity?
 }

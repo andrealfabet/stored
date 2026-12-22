@@ -1,17 +1,26 @@
 package io.github.andrealfabet.stored.data
 
 import io.github.andrealfabet.stored.crypto.AuthenticationFailedException
+import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.map
 
 /**
  * [EntryVersions] in memory, for use case and ViewModel tests. Keeps every version (fields and a copy of the
  * password) per entry, and counts writes. [tampered] ids fail decryption like a modified ciphertext would.
  */
 class FakeEntryVersions : EntryVersions {
+    private companion object {
+        var nextVersionId = 1
+    }
+
     class Version(
         val fields: EntryFields,
         val password: CharArray,
         val versionNo: Int,
         val at: Long,
+        val changeNote: String? = null,
+        val id: String = "v-${'$'}{nextVersionId++}",
     )
 
     val versions = mutableMapOf<String, MutableList<Version>>()
@@ -24,6 +33,9 @@ class FakeEntryVersions : EntryVersions {
     val handedOut = mutableListOf<CharArray>()
 
     private var nextId = 1
+
+    /** Bumped on every write, so [observeVersions] emits again like Room does. */
+    private val changed = MutableStateFlow(0)
     private var clock = 1_000L
 
     override suspend fun create(
@@ -34,6 +46,7 @@ class FakeEntryVersions : EntryVersions {
         val id = "entry-${nextId++}"
         versions[id] = mutableListOf(Version(fields, password.copyOf(), 1, clock++))
         writes++
+        changed.value++
         return id
     }
 
@@ -41,12 +54,14 @@ class FakeEntryVersions : EntryVersions {
         entryId: String,
         fields: EntryFields,
         password: CharArray,
+        changeNote: String?,
     ): Int {
         if (locked) throw VaultLockedException()
         val list = checkNotNull(versions[entryId]) { "No such live entry" }
         val no = list.last().versionNo + 1
-        list += Version(fields, password.copyOf(), no, clock++)
+        list += Version(fields, password.copyOf(), no, clock++, changeNote)
         writes++
+        changed.value++
         return no
     }
 
@@ -58,4 +73,24 @@ class FakeEntryVersions : EntryVersions {
         if (entryId in tampered) throw AuthenticationFailedException()
         return versions[entryId]?.last()?.password?.copyOf()?.also { handedOut += it }
     }
+
+    override fun observeVersions(entryId: String): Flow<List<VersionInfo>> =
+        changed.map { versions[entryId].orEmpty().reversed().map { it.info() } }
+
+    override suspend fun version(
+        entryId: String,
+        versionNo: Int,
+    ): VersionInfo? = versions[entryId]?.firstOrNull { it.versionNo == versionNo }?.info()
+
+    override suspend fun decryptVersion(
+        entryId: String,
+        versionNo: Int,
+    ): CharArray? {
+        if (locked) throw VaultLockedException()
+        if (entryId in tampered) throw AuthenticationFailedException()
+        val version = versions[entryId]?.firstOrNull { it.versionNo == versionNo } ?: return null
+        return version.password.copyOf().also { handedOut += it }
+    }
+
+    private fun Version.info() = VersionInfo(id, versionNo, fields, at, changeNote)
 }
