@@ -3,6 +3,7 @@ package io.github.andrealfabet.stored.ui.history
 import androidx.annotation.StringRes
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -11,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
@@ -25,8 +27,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,6 +38,7 @@ import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.domain.FieldDiff
 import io.github.andrealfabet.stored.domain.HistoryField
 import io.github.andrealfabet.stored.domain.HistoryItem
+import io.github.andrealfabet.stored.ui.designsystem.StoredSpacing
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.editor.formatChangedAt
 
@@ -59,6 +64,8 @@ fun HistoryCard(
     modifier: Modifier = Modifier,
     first: Boolean = false,
     last: Boolean = false,
+    restoring: Boolean = false,
+    onRestore: (versionNo: Int) -> Unit = {},
 ) {
     val c = StoredTheme.colors
     Row(
@@ -77,6 +84,10 @@ fun HistoryCard(
             verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             CardText(item)
+            // Every version but the current one; off when unreadable or while a restore runs (REQ-24.1, ADR-23).
+            if (!item.current) {
+                RestoreButton(item.versionNo, enabled = item.canRestore && !restoring, onClick = onRestore)
+            }
         }
     }
 }
@@ -133,6 +144,41 @@ private fun CardHeader(item: HistoryItem) {
         }
         Spacer(Modifier.weight(1f))
         Text(formatChangedAt(item.at), style = StoredTheme.typography.caption, color = c.ink3)
+    }
+}
+
+/** 40 dp outlined "Pulihkan" inside a 48 dp touch target, read as "Pulihkan versi N" (REQ-24.1, REQ-25.3). */
+@Composable
+private fun RestoreButton(
+    versionNo: Int,
+    enabled: Boolean,
+    onClick: (Int) -> Unit,
+) {
+    val c = StoredTheme.colors
+    val label = stringResource(R.string.history_restore_label, versionNo)
+    Box(
+        Modifier
+            .heightIn(min = StoredSpacing.minTouch)
+            .clickable(enabled = enabled, role = Role.Button) { onClick(versionNo) }
+            .semantics { contentDescription = label },
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(
+            Modifier
+                .height(40.dp)
+                .clip(StoredTheme.shapes.small)
+                .background(if (enabled) Color.Transparent else c.field)
+                .border(1.5.dp, if (enabled) c.outline else Color.Transparent, StoredTheme.shapes.small)
+                .padding(horizontal = 16.dp),
+            contentAlignment = Alignment.Center,
+        ) {
+            Text(
+                stringResource(R.string.history_restore),
+                style = StoredTheme.typography.fieldLabel.copy(fontSize = 14.sp, lineHeight = 20.sp),
+                color = if (enabled) c.ink else c.disabledInk,
+                modifier = Modifier.clearAndSetSemantics { },
+            )
+        }
     }
 }
 

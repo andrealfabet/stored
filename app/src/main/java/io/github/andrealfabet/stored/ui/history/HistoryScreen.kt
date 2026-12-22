@@ -2,6 +2,7 @@ package io.github.andrealfabet.stored.ui.history
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -18,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
@@ -28,6 +30,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
+import io.github.andrealfabet.stored.ui.designsystem.StoredSnackbar
 import io.github.andrealfabet.stored.ui.designsystem.StoredSpacing
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 
@@ -43,29 +46,64 @@ fun HistoryScreen(
     onGone: () -> Unit,
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
+    val message by vm.message.collectAsStateWithLifecycle()
     LaunchedEffect(state) { if (state == HistoryUiState.Gone) onGone() }
     val content = state as? HistoryUiState.Content
-    Column(
+    Box(
         Modifier
             .fillMaxSize()
             .background(StoredTheme.colors.background)
             .safeDrawingPadding(),
     ) {
-        HistoryTopBar(content?.entryTitle, onBack)
-        if (content != null) HistoryList(content)
+        Column(Modifier.fillMaxSize()) {
+            HistoryTopBar(content?.entryTitle, onBack)
+            if (content != null) HistoryList(content, vm::onRestore)
+        }
+        message?.let {
+            StoredSnackbar(
+                messageText(it),
+                Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 24.dp),
+            )
+        }
     }
 }
 
 @Composable
-private fun HistoryList(content: HistoryUiState.Content) {
+private fun messageText(message: HistoryMessage): String =
+    when (message) {
+        is HistoryMessage.Restored -> {
+            pluralStringResource(R.plurals.history_restored_message, message.versionNo, message.versionNo)
+        }
+
+        is HistoryMessage.Same -> {
+            pluralStringResource(R.plurals.history_same_message, message.versionNo, message.versionNo)
+        }
+
+        HistoryMessage.Failed -> {
+            stringResource(R.string.history_failed_message)
+        }
+    }
+
+@Composable
+private fun HistoryList(
+    content: HistoryUiState.Content,
+    onRestore: (Int) -> Unit,
+) {
     val last = content.items.lastIndex
     LazyColumn(
         Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(start = StoredSpacing.m, end = StoredSpacing.m, top = 4.dp, bottom = 24.dp),
+        // Room at the bottom so the snackbar does not cover the last card's "Pulihkan".
+        contentPadding = PaddingValues(start = StoredSpacing.m, end = StoredSpacing.m, top = 4.dp, bottom = 96.dp),
         verticalArrangement = Arrangement.spacedBy(CARD_GAP),
     ) {
         itemsIndexed(content.items, key = { _, item -> item.versionNo }) { index, item ->
-            HistoryCard(item, first = index == 0, last = index == last)
+            HistoryCard(
+                item,
+                first = index == 0,
+                last = index == last,
+                restoring = content.restoring,
+                onRestore = onRestore,
+            )
         }
         item(key = "note") {
             Text(

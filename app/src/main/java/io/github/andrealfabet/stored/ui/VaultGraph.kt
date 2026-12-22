@@ -18,6 +18,7 @@ import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.domain.CopyPassword
 import io.github.andrealfabet.stored.domain.ReadHistory
+import io.github.andrealfabet.stored.domain.RestoreVersion
 import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
@@ -103,7 +104,7 @@ fun VaultNavHost(services: VaultServices) {
             arguments = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType }),
         ) { entry ->
             val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
-            val vm = viewModel { HistoryViewModel(ReadHistory(entries.value)(id)) }
+            val vm = viewModel { historyViewModel(entries.value, id) }
             HistoryScreen(
                 vm,
                 onBack = { nav.popBackStack() },
@@ -139,6 +140,11 @@ private fun DeletedFromEditor(
         vm.deletes.deletedElsewhere(id)
     }
 }
+
+private fun historyViewModel(
+    repository: EntryRepository,
+    entryId: String,
+) = HistoryViewModel(ReadHistory(repository)(entryId), restore = { RestoreVersion(repository)(entryId, it) })
 
 private fun listViewModel(
     repository: EntryRepository,

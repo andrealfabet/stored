@@ -4,21 +4,26 @@ import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.FakeEntryVersions
 import io.github.andrealfabet.stored.domain.EntryHistory
 import io.github.andrealfabet.stored.domain.ReadHistory
+import io.github.andrealfabet.stored.domain.RestoreVersion
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableSharedFlow
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
+import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 
-/** Task 25.1: state of the "Riwayat versi" screen (REQ-22.3, REQ-22.5). */
+/** Tasks 25.1 and 25.2: state of the "Riwayat versi" screen and Pulihkan (REQ-22.3, REQ-22.5, REQ-24, ADR-23). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class HistoryViewModelTest {
     private val store = FakeEntryVersions()
@@ -79,6 +84,96 @@ class HistoryViewModelTest {
         val vm = HistoryViewModel(flow { throw IllegalStateException("locked") })
         assertEquals(HistoryUiState.Loading, vm.state.value)
     }
+
+    private fun restoring(vm: HistoryViewModel) = (vm.state.value as HistoryUiState.Content).restoring
+
+    private fun newVm(id: String) =
+        HistoryViewModel(read(id), restore = { RestoreVersion(store)(id, it) }, compute = Dispatchers.Unconfined)
+
+    @Test
+    fun restoreWritesOneVersionAndSaysSo() =
+        runTest {
+            val id = store.create(FIELDS, "one".toCharArray())
+            store.newVersion(id, FIELDS.copy(username = "dev.budi"), "two".toCharArray())
+            val vm = newVm(id)
+            val writes = store.writes
+            vm.onRestore(1)
+            assertEquals(writes + 1, store.writes)
+            assertEquals(HistoryMessage.Restored(1), vm.message.value)
+            assertTrue(vm.restoredAny)
+            val top = (vm.state.value as HistoryUiState.Content).items.first()
+            assertEquals(3, top.versionNo)
+            assertEquals(1, top.restoredFrom)
+            assertFalse(restoring(vm))
+        }
+
+    @Test
+    fun secondTapWhileRestoringIsIgnored() =
+        runTest {
+            val gate = CompletableDeferred<Unit>()
+            var calls = 0
+            val id = store.create(FIELDS, "one".toCharArray())
+            store.newVersion(id, FIELDS.copy(username = "dev.budi"), "two".toCharArray())
+            val vm =
+                HistoryViewModel(
+                    read(id),
+                    restore = {
+                        calls++
+                        gate.await()
+                        RestoreVersion(store)(id, it)
+                    },
+                    compute = Dispatchers.Unconfined,
+                )
+            vm.onRestore(1)
+            assertTrue(restoring(vm))
+            vm.onRestore(1)
+            vm.onRestore(2)
+            gate.complete(Unit)
+            assertEquals(1, calls)
+            assertEquals(3, store.versions.getValue(id).size)
+            assertFalse(restoring(vm))
+        }
+
+    @Test
+    fun sameContentWritesNothing() =
+        runTest {
+            val id = store.create(FIELDS, "one".toCharArray())
+            store.newVersion(id, FIELDS.copy(username = "dev.budi"), "two".toCharArray())
+            store.newVersion(id, FIELDS, "one".toCharArray())
+            val vm = newVm(id)
+            val writes = store.writes
+            vm.onRestore(1)
+            assertEquals(writes, store.writes)
+            assertEquals(HistoryMessage.Same(1), vm.message.value)
+            assertFalse(vm.restoredAny)
+        }
+
+    @Test
+    fun failureWritesNothingAndSaysNothingSpecific() =
+        runTest {
+            val id = store.create(FIELDS, "one".toCharArray())
+            store.newVersion(id, FIELDS.copy(username = "dev.budi"), "two".toCharArray())
+            store.tamperedVersions += id to 1
+            val vm = newVm(id)
+            val writes = store.writes
+            vm.onRestore(1)
+            assertEquals(writes, store.writes)
+            assertEquals(HistoryMessage.Failed, vm.message.value)
+            assertFalse(restoring(vm))
+        }
+
+    @Test
+    fun messageGoesAwayAfterFourSeconds() =
+        runTest {
+            val id = store.create(FIELDS, "one".toCharArray())
+            store.newVersion(id, FIELDS.copy(username = "dev.budi"), "two".toCharArray())
+            val vm = newVm(id)
+            vm.onRestore(1)
+            advanceTimeBy(HISTORY_MESSAGE_MILLIS - 1)
+            assertEquals(HistoryMessage.Restored(1), vm.message.value)
+            advanceTimeBy(2)
+            assertNull(vm.message.value)
+        }
 
     private companion object {
         val FIELDS = EntryFields("GitHub", "github.com", "budi-dev")

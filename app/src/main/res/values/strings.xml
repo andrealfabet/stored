@@ -191,4 +191,13 @@
     <string name="history_diff_spoken">%1$s: %2$s menjadi %3$s</string>
     <string name="history_empty_value">(kosong)</string>
     <string name="history_note">Memulihkan versi lama membuat versi baru. Riwayat tidak pernah ditimpa, dan password lama tidak pernah ditampilkan di sini.</string>
+    <string name="history_restore">Pulihkan</string>
+    <string name="history_restore_label">Pulihkan versi %1$d</string>
+    <plurals name="history_restored_message">
+        <item quantity="other">Versi %1$d dipulihkan</item>
+    </plurals>
+    <plurals name="history_same_message">
+        <item quantity="other">Versi %1$d sama dengan versi saat ini</item>
+    </plurals>
+    <string name="history_failed_message">Versi belum dipulihkan. Coba lagi.</string>
 </resources>
