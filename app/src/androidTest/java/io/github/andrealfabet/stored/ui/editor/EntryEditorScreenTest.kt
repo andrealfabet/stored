@@ -162,6 +162,9 @@ class EntryEditorScreenTest {
         compose.onNodeWithText("Edit entri").assertExists()
         assertEquals("github.com", fieldText("URL"))
         assertEquals("dev.budi", fieldText("Username"))
+        // Hidden, accessibility only gets bullets (STR-26); with the eye on it gets the loaded password.
+        assertEquals("\u2022".repeat(SECRET.length), fieldText("Password"))
+        compose.onNodeWithContentDescription("Tampilkan password").performClick()
         assertEquals(SECRET, fieldText("Password"))
         compose.onNodeWithText("Password lama tetap tersimpan di riwayat.").assertExists()
         compose.onNodeWithText("Versi 1 · diubah ", substring = true).assertExists()
