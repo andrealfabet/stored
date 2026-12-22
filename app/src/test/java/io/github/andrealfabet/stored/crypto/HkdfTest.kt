@@ -67,6 +67,15 @@ class HkdfTest {
     }
 
     @Test
+    fun snapshotLabelGivesAThirdDistinctKey() {
+        val vk = ByteArray(32) { (it * 7).toByte() }
+        val snapshot = Hkdf.deriveKey(vk, Hkdf.INFO_SNAPSHOT_KEY)
+        assertEquals(32, snapshot.size)
+        assertFalse(snapshot.contentEquals(Hkdf.deriveKey(vk, Hkdf.INFO_DB_KEY)))
+        assertFalse(snapshot.contentEquals(Hkdf.deriveKey(vk, Hkdf.INFO_FIELD_KEY)))
+    }
+
+    @Test
     fun differentVaultKeysGiveDifferentDbKeys() {
         val a = Hkdf.deriveKey(ByteArray(32) { 1 }, Hkdf.INFO_DB_KEY)
         val b = Hkdf.deriveKey(ByteArray(32) { 2 }, Hkdf.INFO_DB_KEY)

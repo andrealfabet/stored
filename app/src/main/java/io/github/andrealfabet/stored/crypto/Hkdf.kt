@@ -17,6 +17,9 @@ object Hkdf {
     /** Label for the password-column key (spec 2). */
     const val INFO_FIELD_KEY = "stored/field/v1"
 
+    /** Label for the key of the pre-import snapshot (spec 4 ADR-27). */
+    const val INFO_SNAPSHOT_KEY = "stored/snapshot/v1"
+
     private const val ALGORITHM = "HmacSHA256"
 
     /** Extract-then-expand. The intermediate PRK is wiped before returning. */
