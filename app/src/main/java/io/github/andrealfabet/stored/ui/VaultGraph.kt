@@ -24,8 +24,10 @@ import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
-import io.github.andrealfabet.stored.ui.vault.EntryListScreen
+import io.github.andrealfabet.stored.ui.vault.EntryListRoute
 import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
+import io.github.andrealfabet.stored.ui.vault.PasswordAccess
+import io.github.andrealfabet.stored.ui.vault.readForReveal
 
 /** Routes inside an open vault. The whole graph is dropped on lock (StoredRoot). */
 private object VaultRoutes {
@@ -65,26 +67,9 @@ fun VaultNavHost(services: VaultServices) {
     val entries = remember { lazy(services.openEntries) }
     NavHost(nav, startDestination = VaultRoutes.LIST) {
         composable(VaultRoutes.LIST) {
-            val vm =
-                viewModel {
-                    val repository = entries.value
-                    EntryListViewModel(
-                        repository.observeRows(),
-                        services.listPrefs.sortMode,
-                        copy = CopyPassword(repository, clipboard)::invoke,
-                        // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
-                        trace = AndroidPerfTrace(),
-                    )
-                }
-            val state by vm.state.collectAsStateWithLifecycle()
-            val copiedId by vm.copiedId.collectAsStateWithLifecycle()
-            val notice by vm.notice.collectAsStateWithLifecycle()
-            EntryListScreen(
-                state,
-                query = vm.query,
-                copiedId = copiedId,
-                notice = notice,
-                onTap = vm::onTap,
+            val vm = viewModel { listViewModel(entries.value, services) }
+            EntryListRoute(
+                vm,
                 onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
                 onSettings = { nav.navigate(VaultRoutes.SETTINGS) },
             )
@@ -116,6 +101,20 @@ fun VaultNavHost(services: VaultServices) {
         }
     }
 }
+
+private fun listViewModel(
+    repository: EntryRepository,
+    services: VaultServices,
+) = EntryListViewModel(
+    repository.observeRows(),
+    services.listPrefs.sortMode,
+    PasswordAccess(
+        copy = CopyPassword(repository, services.clipboard)::invoke,
+        read = repository::readForReveal,
+    ),
+    // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
+    trace = AndroidPerfTrace(),
+)
 
 /** Key under which the list's back stack entry receives the id of an entry deleted from the form (task 21.5). */
 const val DELETED_ENTRY_KEY = "deleted_entry_id"

@@ -44,11 +44,40 @@ sealed interface EntryListUiState {
     data object NoMatch : EntryListUiState
 }
 
+/** Result of decrypting a password for the popup. */
+sealed interface PasswordRead {
+    /** The caller owns [chars] and zero-fills them. */
+    class Ok(
+        val chars: CharArray,
+    ) : PasswordRead
+
+    data object Failed : PasswordRead
+}
+
+/**
+ * The list's only ways to a password: [copy] hands it to the clipboard (CopyPassword), [read] decrypts it for the
+ * popup. Neither leaves plaintext in the ViewModel.
+ */
+class PasswordAccess(
+    val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
+    val read: suspend (String) -> PasswordRead? = { null },
+)
+
 /** One-off message over the list. */
 enum class ListNotice {
     /** "Password tidak bisa dibaca" (REQ-14.4). */
     ReadFailed,
 }
+
+/**
+ * When a tap on a row went down and up, and the system's double-tap window (`ViewConfiguration`) at that
+ * time. TalkBack's click action has none: it always copies.
+ */
+data class TapTiming(
+    val downMillis: Long,
+    val upMillis: Long,
+    val doubleTapTimeoutMillis: Long,
+)
 
 /** How long the "Disalin" mark stays on a row (REQ-14.2). */
 const val COPIED_MARK_MILLIS = 1_500L
@@ -71,7 +100,7 @@ const val COPY_TRACE = "stored.copy"
 class EntryListViewModel(
     rows: Flow<List<EntryRowProjection>>,
     sortMode: Flow<SortMode>,
-    private val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
+    private val passwords: PasswordAccess = PasswordAccess(),
     private val trace: PerfTrace = PerfTrace.None,
     private val locale: () -> Locale = Locale::getDefault,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
@@ -89,6 +118,14 @@ class EntryListViewModel(
     /** Message shown over the list, if any. */
     val notice: StateFlow<ListNotice?> = noticeFlow
 
+    private val revealIdFlow = MutableStateFlow<String?>(null)
+
+    /** Entry whose "Lihat password" popup is open, if any (REQ-15.1). The password itself is not kept here. */
+    val revealId: StateFlow<String?> = revealIdFlow
+
+    /** Row and time of the last tap that copied, to tell a second tap within the double-tap window. */
+    private var lastCopyTap: Pair<String, Long>? = null
+
     /** Taps copy one at a time, so the clipboard ends with the last row tapped. */
     private val copies = Mutex()
     private var copiedTimer: Job? = null
@@ -103,13 +140,59 @@ class EntryListViewModel(
 
     /**
      * A tap on row [id] (REQ-14.1): the row calls this on the finger's up, without waiting to see whether a
-     * second tap follows (ADR-12). Decrypts and copies off the main thread; the plaintext never reaches this class.
+     * second tap follows (ADR-12), so the first tap copies at once. A second tap on the same row that goes down
+     * within the double-tap window opens "Lihat password" instead and copies nothing more (REQ-15.1).
      */
-    fun onTap(id: String) {
+    fun onTap(
+        id: String,
+        timing: TapTiming? = null,
+    ) {
+        if (isSecondTap(id, timing)) {
+            lastCopyTap = null
+            revealIdFlow.value = id
+            return
+        }
+        lastCopyTap = timing?.let { id to it.upMillis }
+        copyNow(id)
+    }
+
+    private fun isSecondTap(
+        id: String,
+        timing: TapTiming?,
+    ): Boolean {
+        val last = lastCopyTap ?: return false
+        return timing != null && last.first == id && timing.downMillis - last.second <= timing.doubleTapTimeoutMillis
+    }
+
+    /** TalkBack action "Lihat password", and anything else that opens the popup directly. */
+    fun onReveal(id: String) {
+        revealIdFlow.value = id
+    }
+
+    /** The popup closed, for whatever reason. */
+    fun onRevealClosed() {
+        revealIdFlow.value = null
+    }
+
+    /**
+     * Decrypts the current password of [id] for the popup, off the main thread. The caller owns the result and must
+     * zero-fill it (REQ-15.8). Null when it cannot be read; a failed GCM check also shows "Password tidak bisa
+     * dibaca" (REQ-14.4) and closes the popup.
+     */
+    suspend fun readPassword(id: String): CharArray? {
+        val result = withContext(compute) { passwords.read(id) }
+        if (result is PasswordRead.Ok) return result.chars
+        onRevealClosed()
+        if (result == PasswordRead.Failed) show(ListNotice.ReadFailed)
+        return null
+    }
+
+    /** "Salin" in the popup and the row tap share one path. */
+    fun copyNow(id: String) {
         viewModelScope.launch {
             val result =
                 copies.withLock {
-                    trace.section(COPY_TRACE) { withContext(compute) { copy(id) } }
+                    trace.section(COPY_TRACE) { withContext(compute) { passwords.copy(id) } }
                 }
             when (result) {
                 CopyResult.Copied -> markCopied(id)

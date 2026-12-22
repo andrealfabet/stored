@@ -24,6 +24,9 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -39,6 +42,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.NoPersonalizedLearning
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
@@ -51,6 +55,29 @@ import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 const val ENTRY_LIST_TAG = "entry_list"
 
 fun entryRowTag(id: String) = "entry_row_$id"
+
+/** The `vault` route over [vm]: collects its state and wires the screen to it. */
+@Composable
+fun EntryListRoute(
+    vm: EntryListViewModel,
+    onAddEntry: () -> Unit,
+    onSettings: () -> Unit,
+) {
+    val state by vm.state.collectAsStateWithLifecycle()
+    val copiedId by vm.copiedId.collectAsStateWithLifecycle()
+    val notice by vm.notice.collectAsStateWithLifecycle()
+    val revealId by vm.revealId.collectAsStateWithLifecycle()
+    EntryListScreen(
+        state,
+        vm.query,
+        onAddEntry = onAddEntry,
+        onSettings = onSettings,
+        copiedId = copiedId,
+        notice = notice,
+        onTap = vm::onTap,
+        reveal = RevealActions(revealId, vm::onReveal, vm::readPassword, vm::copyNow, vm::onRevealClosed),
+    )
+}
 
 /**
  * The `vault` route (REQ-11.1, REQ-11.2, REQ-12): nothing while the first rows load, ui-05 without live entries,
@@ -65,7 +92,8 @@ fun EntryListScreen(
     onSettings: () -> Unit,
     copiedId: String? = null,
     notice: ListNotice? = null,
-    onTap: (String) -> Unit = {},
+    onTap: (String, TapTiming?) -> Unit = { _, _ -> },
+    reveal: RevealActions = RevealActions(),
 ) {
     when (state) {
         EntryListUiState.Loading -> {
@@ -77,7 +105,7 @@ fun EntryListScreen(
         }
 
         is EntryListUiState.Content -> {
-            EntryList(query, notice, onAddEntry, onSettings) { EntryRows(state.rows, copiedId, onTap) }
+            EntryList(query, notice, onAddEntry, onSettings) { EntryRows(state.rows, copiedId, onTap, reveal) }
         }
 
         EntryListUiState.NoMatch -> {
@@ -130,9 +158,11 @@ private val ListNotice.message: Int
 private fun EntryRows(
     rows: List<EntryListRow>,
     copiedId: String?,
-    onTap: (String) -> Unit,
+    onTap: (String, TapTiming?) -> Unit,
+    reveal: RevealActions,
 ) {
     CopyAnnouncer(rows.firstOrNull { it.id == copiedId }?.title)
+    RevealFor(rows, reveal)
     LazyColumn(
         Modifier.fillMaxSize().testTag(ENTRY_LIST_TAG),
         // Room under the last row for the Tambah button.
@@ -144,9 +174,41 @@ private fun EntryRows(
                 first = index == 0,
                 last = index == rows.lastIndex,
                 copied = row.id == copiedId,
-                onTap = { onTap(row.id) },
+                onTap = { onTap(row.id, it) },
+                onReveal = { reveal.onOpen(row.id) },
             )
         }
+    }
+}
+
+/** What the "Lihat password" popup needs from the list (REQ-15). [openId] is the entry it is open for. */
+class RevealActions(
+    val openId: String? = null,
+    val onOpen: (String) -> Unit = {},
+    val read: suspend (String) -> CharArray? = { null },
+    val onCopy: (String) -> Unit = {},
+    val onClose: () -> Unit = {},
+)
+
+/** The popup for [RevealActions.openId], closed if that entry is no longer in the list. */
+@Composable
+private fun RevealFor(
+    rows: List<EntryListRow>,
+    reveal: RevealActions,
+) {
+    val id = reveal.openId ?: return
+    val row = rows.firstOrNull { it.id == id }
+    if (row == null) {
+        LaunchedEffect(id) { reveal.onClose() }
+        return
+    }
+    key(id) {
+        RevealPasswordDialog(
+            row,
+            read = { reveal.read(id) },
+            onCopy = { reveal.onCopy(id) },
+            onClose = reveal.onClose,
+        )
     }
 }
 

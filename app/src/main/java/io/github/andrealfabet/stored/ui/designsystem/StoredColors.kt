@@ -30,6 +30,10 @@ data class StoredColors(
     val disabledInk: Color = Color(0xFF5E626A),
     /** Empty PIN dot ring. */
     val dotEmpty: Color = Color(0xFFA9ACB2),
+    /** Digits in the "Lihat password" popup (ui-15); upper case is ink, lower case ink2. */
+    val charDigit: Color = Color(0xFF2A4A8A),
+    /** Symbols in the "Lihat password" popup (ui-15). */
+    val charSymbol: Color = Color(0xFF8A2A45),
     /** Entry avatar background and letter pairs of ui-06: blue, amber, grey, rose, green. */
     val avatars: List<Pair<Color, Color>> =
         listOf(

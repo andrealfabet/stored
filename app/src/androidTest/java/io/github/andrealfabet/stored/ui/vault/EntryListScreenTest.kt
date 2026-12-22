@@ -12,6 +12,7 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
+import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
@@ -44,7 +45,7 @@ import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tasks 21.1 to 21.3: the list screen, its search, and tap to copy (REQ-11, REQ-12, REQ-14.1 to REQ-14.4). */
+/** Tasks 21.1 to 21.4: list screen, search, tap to copy, double tap to reveal (REQ-11, REQ-12, REQ-14, REQ-15.1). */
 @RunWith(AndroidJUnit4::class)
 class EntryListScreenTest {
     @get:Rule
@@ -65,29 +66,19 @@ class EntryListScreenTest {
         EntryListViewModel(
             rows,
             flowOf(mode),
-            copy = { id ->
-                synchronized(copies) { copies += id }
-                copyResult
-            },
+            PasswordAccess(
+                copy = { id ->
+                    synchronized(copies) { copies += id }
+                    copyResult
+                },
+                read = { PasswordRead.Ok("k7#Qm2vX!pL9".toCharArray()) },
+            ),
         )
 
     private fun copied(): List<String> = synchronized(copies) { copies.toList() }
 
     @Composable
-    private fun ListRoute(vm: EntryListViewModel) {
-        val state by vm.state.collectAsStateWithLifecycle()
-        val copiedId by vm.copiedId.collectAsStateWithLifecycle()
-        val notice by vm.notice.collectAsStateWithLifecycle()
-        EntryListScreen(
-            state,
-            vm.query,
-            onAddEntry = { adds++ },
-            onSettings = {},
-            copiedId = copiedId,
-            notice = notice,
-            onTap = vm::onTap,
-        )
-    }
+    private fun ListRoute(vm: EntryListViewModel) = EntryListRoute(vm, onAddEntry = { adds++ }, onSettings = {})
 
     private fun search(text: String) {
         compose.onNodeWithContentDescription("Cari").performTextReplacement(text)
@@ -306,6 +297,31 @@ class EntryListScreenTest {
         compose.onNodeWithTag(ENTRY_LIST_TAG).performTouchInput { swipeUp() }
         compose.onNodeWithTag(ENTRY_LIST_TAG).onChildren()[1].performTouchInput { longClick() }
         compose.waitForIdle()
+        assertEquals(emptyList<String>(), copied())
+    }
+
+    @Test
+    fun doubleTapOpensRevealAndCopiesOnlyOnce() {
+        rows.value = searchRows
+        show()
+        compose.onNodeWithTag(entryRowTag("1")).performTouchInput { doubleClick() }
+        compose.onNodeWithTag(REVEAL_TAG).assertExists()
+        compose.onNodeWithText("dev.budi · 12 karakter").assertExists()
+        compose.runOnIdle { assertEquals(listOf("1"), copied()) }
+
+        compose.onNodeWithText("Tutup").performClick()
+        compose.onNodeWithTag(REVEAL_TAG).assertDoesNotExist()
+        assertEquals(listOf("1"), copied())
+    }
+
+    @Test
+    fun talkBackActionOpensReveal() {
+        rows.value = searchRows
+        show()
+        val row = compose.onNode(hasClickLabel("Salin password GitHub")).fetchSemanticsNode()
+        val reveal = row.config[SemanticsActions.CustomActions].single { it.label == "Lihat password" }
+        compose.runOnUiThread { reveal.action() }
+        compose.onNodeWithTag(REVEAL_TAG).assertExists()
         assertEquals(emptyList<String>(), copied())
     }
 

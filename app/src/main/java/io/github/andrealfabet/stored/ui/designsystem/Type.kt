@@ -91,6 +91,17 @@ data class StoredTypography(
     /** Text typed into a field: Inter 400 16/24. */
     val input: TextStyle =
         inter(FontWeight.Normal, 16, 24),
+    /**
+     * Password in the "Lihat password" popup (ui-15): monospace 600 28/36. The system monospace face, because no
+     * monospace font is bundled (ADR-7 forbids downloading one).
+     */
+    val passwordChar: TextStyle =
+        TextStyle(
+            fontFamily = FontFamily.Monospace,
+            fontWeight = FontWeight.SemiBold,
+            fontSize = 28.sp,
+            lineHeight = 36.sp,
+        ),
 )
 
 private fun inter(

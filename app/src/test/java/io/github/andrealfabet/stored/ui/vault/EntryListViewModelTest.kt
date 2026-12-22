@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.filterNotNull
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.resetMain
+import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -22,7 +23,7 @@ import org.junit.Before
 import org.junit.Test
 import java.util.Locale
 
-/** Tasks 21.1 to 21.3: list state, search, and tap to copy (REQ-11, REQ-12, REQ-14.1 to REQ-14.4). */
+/** Tasks 21.1 to 21.4: list state, search, tap to copy, double tap to reveal (REQ-11, REQ-12, REQ-14, REQ-15.1). */
 @OptIn(ExperimentalCoroutinesApi::class)
 class EntryListViewModelTest {
     private val rows = MutableStateFlow<List<EntryRowProjection>?>(null)
@@ -32,6 +33,7 @@ class EntryListViewModelTest {
     private val copied = mutableListOf<String>()
     private var copyResult: CopyResult = CopyResult.Copied
     private val trace = RecordingTrace()
+    private var readResult: PasswordRead? = null
 
     @Before
     fun setUp() = Dispatchers.setMain(main)
@@ -45,7 +47,10 @@ class EntryListViewModelTest {
         return EntryListViewModel(
             rows.filterNotNull(),
             mode,
-            copy = { id -> copyResult.also { if (it == CopyResult.Copied) copied += id } },
+            PasswordAccess(
+                copy = { id -> copyResult.also { if (it == CopyResult.Copied) copied += id } },
+                read = { readResult },
+            ),
             trace = trace,
             locale = root,
             compute = Dispatchers.Unconfined,
@@ -243,11 +248,13 @@ class EntryListViewModelTest {
             EntryListViewModel(
                 rows.filterNotNull(),
                 mode,
-                copy = { id ->
-                    if (id == "a") release.await()
-                    order += id
-                    CopyResult.Copied
-                },
+                PasswordAccess(
+                    copy = { id ->
+                        if (id == "a") release.await()
+                        order += id
+                        CopyResult.Copied
+                    },
+                ),
                 compute = Dispatchers.Unconfined,
             )
         vm.onTap("a")
@@ -257,6 +264,98 @@ class EntryListViewModelTest {
         assertEquals(listOf("a", "b"), order)
         assertEquals("b", vm.copiedId.value)
     }
+
+    private fun tap(
+        down: Long,
+        up: Long = down + 50,
+    ) = TapTiming(down, up, doubleTapTimeoutMillis = 300)
+
+    @Test
+    fun secondTapWithinTheWindowOpensRevealWithoutASecondCopy() {
+        val vm = newVm()
+        vm.onTap("a", tap(1_000))
+        vm.onTap("a", tap(1_200))
+        assertEquals(listOf("a"), copied)
+        assertEquals("a", vm.revealId.value)
+    }
+
+    @Test
+    fun windowIsMeasuredFromTheFirstUpToTheSecondDown() {
+        val vm = newVm()
+        vm.onTap("a", tap(1_000, up = 1_100))
+        vm.onTap("a", tap(1_400))
+        assertEquals("a", vm.revealId.value)
+
+        vm.onRevealClosed()
+        vm.onTap("b", tap(5_000, up = 5_100))
+        vm.onTap("b", tap(5_401))
+        assertNull(vm.revealId.value)
+        assertEquals(listOf("a", "b", "b"), copied)
+    }
+
+    @Test
+    fun aThirdTapStartsOver() {
+        val vm = newVm()
+        vm.onTap("a", tap(1_000))
+        vm.onTap("a", tap(1_200))
+        vm.onRevealClosed()
+        vm.onTap("a", tap(1_400))
+        assertNull(vm.revealId.value)
+        assertEquals(listOf("a", "a"), copied)
+    }
+
+    @Test
+    fun tapsOnTwoRowsCopyBoth() {
+        val vm = newVm()
+        vm.onTap("a", tap(1_000))
+        vm.onTap("b", tap(1_100))
+        assertNull(vm.revealId.value)
+        assertEquals(listOf("a", "b"), copied)
+    }
+
+    @Test
+    fun talkBackClicksAlwaysCopy() {
+        val vm = newVm()
+        vm.onTap("a")
+        vm.onTap("a")
+        assertNull(vm.revealId.value)
+        assertEquals(listOf("a", "a"), copied)
+
+        vm.onReveal("a")
+        assertEquals("a", vm.revealId.value)
+    }
+
+    @Test
+    fun readPasswordHandsTheArrayToTheCaller() =
+        runTest(main) {
+            val vm = newVm()
+            vm.onReveal("a")
+            readResult = PasswordRead.Ok("k7#Q".toCharArray())
+            assertEquals("k7#Q", vm.readPassword("a")?.concatToString())
+            assertEquals("a", vm.revealId.value)
+        }
+
+    @Test
+    fun unreadablePasswordClosesRevealWithTheGenericMessage() =
+        runTest(main) {
+            val vm = newVm()
+            vm.onReveal("a")
+            readResult = PasswordRead.Failed
+            assertNull(vm.readPassword("a"))
+            assertNull(vm.revealId.value)
+            assertEquals(ListNotice.ReadFailed, vm.notice.value)
+        }
+
+    @Test
+    fun goneEntryClosesRevealQuietly() =
+        runTest(main) {
+            val vm = newVm()
+            vm.onReveal("a")
+            readResult = null
+            assertNull(vm.readPassword("a"))
+            assertNull(vm.revealId.value)
+            assertNull(vm.notice.value)
+        }
 
     private class RecordingTrace : PerfTrace {
         val events = mutableListOf<String>()

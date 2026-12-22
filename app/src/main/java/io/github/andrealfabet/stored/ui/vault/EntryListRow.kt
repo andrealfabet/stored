@@ -9,11 +9,13 @@ internal const val AVATAR_TINTS = 5
 /**
  * One row of the entry list (REQ-11.3): never a password, only what the row shows (REQ-11.4).
  * [subtitle] is null when there is neither username nor URL; the screen then shows "Tanpa username".
+ * [username] is kept apart for the "Lihat password" popup (ui-15).
  */
 data class EntryListRow(
     val id: String,
     val title: String,
     val subtitle: String?,
+    val username: String?,
     val initial: String,
     val tint: Int,
 )
@@ -31,6 +33,7 @@ fun EntryRowProjection.toListRow(locale: Locale = Locale.getDefault()): EntryLis
         id = id,
         title = title,
         subtitle = subtitle,
+        username = user,
         initial = initialOf(title, locale),
         tint = Math.floorMod(id.hashCode(), AVATAR_TINTS),
     )

@@ -25,9 +25,11 @@ import androidx.compose.ui.input.pointer.PointerInputScope
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.CustomAccessibilityAction
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.customActions
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.onClick
 import androidx.compose.ui.semantics.role
@@ -53,7 +55,8 @@ internal fun EntryRowItem(
     first: Boolean,
     last: Boolean,
     copied: Boolean,
-    onTap: () -> Unit,
+    onTap: (TapTiming?) -> Unit,
+    onReveal: () -> Unit,
 ) {
     val c = StoredTheme.colors
     val shape =
@@ -71,19 +74,15 @@ internal fun EntryRowItem(
             .testTag(entryRowTag(row.id)),
     ) {
         val copyLabel = stringResource(R.string.entry_copy_password, row.title)
+        val revealLabel = stringResource(R.string.reveal_action)
         val tap by rememberUpdatedState(onTap)
         Row(
             Modifier
                 .fillMaxWidth()
                 .height(72.dp)
-                .pointerInput(Unit) { detectTapOnUp { tap() } }
-                .semantics(mergeDescendants = true) {
-                    role = Role.Button
-                    onClick(label = copyLabel) {
-                        onTap()
-                        true
-                    }
-                }.padding(horizontal = 16.dp),
+                .pointerInput(Unit) { detectTapOnUp { tap(it) } }
+                .rowActions(copyLabel, revealLabel, onCopy = { onTap(null) }, onReveal = onReveal)
+                .padding(horizontal = 16.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(14.dp),
         ) {
@@ -108,7 +107,7 @@ internal fun EntryRowItem(
 }
 
 @Composable
-private fun Avatar(row: EntryListRow) {
+internal fun Avatar(row: EntryListRow) {
     val avatars = StoredTheme.colors.avatars
     val (background, letter) = avatars[row.tint % avatars.size]
     Box(
@@ -122,6 +121,31 @@ private fun Avatar(row: EntryListRow) {
         )
     }
 }
+
+/**
+ * One TalkBack stop per row: click = "Salin password <judul>"; "Lihat password" is a custom action, because
+ * TalkBack's own double tap only activates (ADR-12, REQ-21.2).
+ */
+private fun Modifier.rowActions(
+    copyLabel: String,
+    revealLabel: String,
+    onCopy: () -> Unit,
+    onReveal: () -> Unit,
+): Modifier =
+    semantics(mergeDescendants = true) {
+        role = Role.Button
+        onClick(label = copyLabel) {
+            onCopy()
+            true
+        }
+        customActions =
+            listOf(
+                CustomAccessibilityAction(revealLabel) {
+                    onReveal()
+                    true
+                },
+            )
+    }
 
 /** Title and "username · host" (or "Tanpa username"), one line each. */
 @Composable
@@ -188,14 +212,14 @@ internal fun CopyAnnouncer(copiedTitle: String?) {
 /**
  * Calls [onTap] as soon as the finger lifts, if it lifts before the long-press timeout and was not taken by a scroll
  * (ADR-12). Unlike `combinedClickable`, it never waits for a possible second tap, so copying is not delayed
- * (REQ-14.1). Telling a double tap apart is the ViewModel's job.
+ * (REQ-14.1). Telling a double tap apart is the ViewModel's job, from the [TapTiming] passed along.
  */
-private suspend fun PointerInputScope.detectTapOnUp(onTap: () -> Unit) =
+private suspend fun PointerInputScope.detectTapOnUp(onTap: (TapTiming) -> Unit) =
     awaitEachGesture {
-        awaitFirstDown()
+        val down = awaitFirstDown()
         val up = withTimeoutOrNull(viewConfiguration.longPressTimeoutMillis) { waitForUpOrCancellation() }
         if (up != null) {
             up.consume()
-            onTap()
+            onTap(TapTiming(down.uptimeMillis, up.uptimeMillis, viewConfiguration.doubleTapTimeoutMillis))
         }
     }

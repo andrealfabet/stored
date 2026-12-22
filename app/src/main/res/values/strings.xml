@@ -121,4 +121,20 @@
     <string name="entry_copied">Disalin</string>
     <string name="entry_copied_announce">Password %1$s disalin</string>
     <string name="copy_read_failed">Password tidak bisa dibaca</string>
+    <string name="reveal_action">Lihat password</string>
+    <plurals name="reveal_length">
+        <item quantity="other">%1$d karakter</item>
+    </plurals>
+    <plurals name="reveal_meta">
+        <item quantity="other">%1$s · %2$d karakter</item>
+    </plurals>
+    <string name="reveal_password">Password</string>
+    <string name="reveal_group">%1$d–%2$d</string>
+    <string name="reveal_legend_upper">Huruf besar</string>
+    <string name="reveal_legend_lower">huruf kecil</string>
+    <string name="reveal_legend_digit">Angka</string>
+    <string name="reveal_legend_symbol">Simbol</string>
+    <string name="reveal_countdown">Tertutup otomatis dalam %1$d:%2$02d · layar tetap menyala</string>
+    <string name="reveal_copy">Salin</string>
+    <string name="reveal_close">Tutup</string>
 </resources>
