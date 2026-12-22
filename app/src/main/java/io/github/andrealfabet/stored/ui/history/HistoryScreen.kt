@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.ui.history
 
+import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,6 +48,8 @@ fun HistoryScreen(
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val message by vm.message.collectAsStateWithLifecycle()
+    // The system back goes the same way as Kembali, so a restore reaches the form (ADR-22).
+    BackHandler(onBack = onBack)
     LaunchedEffect(state) { if (state == HistoryUiState.Gone) onGone() }
     val content = state as? HistoryUiState.Content
     Box(

@@ -22,6 +22,9 @@ enum class EditorDialog {
     /** "Buang perubahan?" (REQ-13.12). */
     DiscardChanges,
 
+    /** The same question before "Riwayat versi" opens (REQ-22.2); Buang opens it, Batal stays. */
+    DiscardBeforeHistory,
+
     /** "Hapus entri" confirmation. */
     ConfirmDelete,
 }
@@ -87,6 +90,12 @@ class EntryEditorViewModel(
     var exit by mutableStateOf<EditorExit?>(null)
         private set
 
+    /** Set when "Riwayat versi" should open; the screen navigates and clears it (REQ-22.1). */
+    val history = HistoryRequest()
+
+    /** "Salin username" / "Salin URL" (REQ-13.6). */
+    val copy = FieldCopy(clipboard)
+
     /** The loaded password, kept to compare with the field; wiped in [onCleared]. */
     private var original: CharArray? = null
 
@@ -120,11 +129,7 @@ class EntryEditorViewModel(
             val info = checkNotNull(store.currentInfo(id)) { "No such entry" }
             val secret = checkNotNull(store.decryptCurrent(id)) { "No such entry" }
             original = secret
-            title.setTextAndPlaceCursorAtEnd(info.fields.title)
-            url.setTextAndPlaceCursorAtEnd(info.fields.url.orEmpty())
-            username.setTextAndPlaceCursorAtEnd(info.fields.username.orEmpty())
-            // Appending a CharBuffer copies the characters into the field without making a String.
-            password.edit { append(CharBuffer.wrap(secret)) }
+            show(info, secret)
             current = info
         } catch (e: CancellationException) {
             throw e
@@ -158,8 +163,35 @@ class EntryEditorViewModel(
     }
 
     fun onDiscardConfirm() {
+        val before = dialog
         dialog = null
-        exit = EditorExit.Closed
+        if (before != EditorDialog.DiscardBeforeHistory) {
+            exit = EditorExit.Closed
+            return
+        }
+        // The form shows the current version again; it is only reloaded if something gets restored (ADR-22).
+        current?.let { show(it, original) }
+        entryId?.let(history::open)
+    }
+
+    /** The "Versi N · diubah ..." row: opens the history, asking first if something changed (REQ-22.1, REQ-22.2). */
+    fun onVersionClick() {
+        val id = entryId ?: return
+        if (!idle || current == null) return
+        if (hasChanges) dialog = EditorDialog.DiscardBeforeHistory else history.open(id)
+    }
+
+    /** Back from the history after a restore: shows the version that is current now (REQ-22.4, REQ-24.8). */
+    fun reload() {
+        val id = entryId ?: return
+        if (saving || exit != null) return
+        loading = true
+        loadFailed = false
+        dialog = null
+        original?.fill('\u0000')
+        original = null
+        listOf(title, url, username, password).forEach { it.clearText() }
+        viewModelScope.launch { load(id) }
     }
 
     fun onDeleteClick() {
@@ -182,25 +214,24 @@ class EntryEditorViewModel(
         dialog = null
     }
 
-    /**
-     * "Salin username" / "Salin URL" (REQ-13.6) for [field], one of this form's fields: through the same clipboard
-     * path as passwords (REQ-19).
-     */
-    fun onCopy(field: TextFieldState) {
-        val chars = field.text.trim().toCharArray()
-        if (chars.isEmpty()) return
-        try {
-            clipboard.copySecret(chars)
-        } finally {
-            chars.fill('\u0000')
-        }
-    }
-
     override fun onCleared() {
         listOf(title, url, username, password).forEach { it.clearText() }
         original?.fill('\u0000')
         original = null
     }
+}
+
+/** Puts [info] and [secret] in the form's fields, replacing what they held. */
+private fun EntryEditorViewModel.show(
+    info: CurrentVersionInfo,
+    secret: CharArray?,
+) {
+    title.setTextAndPlaceCursorAtEnd(info.fields.title)
+    url.setTextAndPlaceCursorAtEnd(info.fields.url.orEmpty())
+    username.setTextAndPlaceCursorAtEnd(info.fields.username.orEmpty())
+    password.clearText()
+    // Appending a CharBuffer copies the characters into the field without making a String.
+    if (secret != null) password.edit { append(CharBuffer.wrap(secret)) }
 }
 
 /** Runs [block]; any failure but cancellation returns false and leaves the form as it was. */

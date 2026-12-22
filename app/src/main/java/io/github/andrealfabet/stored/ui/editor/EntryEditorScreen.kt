@@ -30,6 +30,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.KeyboardType
@@ -57,13 +58,20 @@ const val EDITOR_CONFIRM_TAG = "editor_confirm"
  * ui-09: "Tambah entri" and "Edit entri" (REQ-13.1 to REQ-13.3, REQ-13.6 to REQ-13.11). A new entry has no
  * version row, no copy buttons and no "Hapus entri".
  * [onExit] leaves the form once [EntryEditorViewModel.exit] is set: after a save, Kembali, or a delete.
+ * [onOpenHistory] opens "Riwayat versi" of the entry (REQ-22.1).
  */
 @Composable
 fun EntryEditorScreen(
     vm: EntryEditorViewModel,
     onExit: (EditorExit) -> Unit,
+    onOpenHistory: (entryId: String) -> Unit = {},
 ) {
     LaunchedEffect(vm.exit) { vm.exit?.let(onExit) }
+    LaunchedEffect(vm.history.entryId) {
+        val id = vm.history.entryId ?: return@LaunchedEffect
+        vm.history.opened()
+        onOpenHistory(id)
+    }
     BackHandler(onBack = vm::onBack)
     EditorDialogs(vm)
     val c = StoredTheme.colors
@@ -90,7 +98,7 @@ fun EntryEditorScreen(
             EditorFields(vm)
             if (vm.loadFailed) WarningNote(stringResource(R.string.editor_load_failed), tone = NoteTone.Danger)
             if (vm.failed) WarningNote(stringResource(R.string.editor_save_failed), tone = NoteTone.Danger)
-            vm.current?.let { VersionRow(it.versionNo, it.changedAt) }
+            vm.current?.let { VersionRow(it.versionNo, it.changedAt, vm::onVersionClick) }
             if (vm.deleteFailed) WarningNote(stringResource(R.string.editor_delete_failed), tone = NoteTone.Danger)
             if (vm.current != null) {
                 StoredButton(
@@ -112,7 +120,7 @@ fun EntryEditorScreen(
 @Composable
 private fun EditorDialogs(vm: EntryEditorViewModel) {
     when (vm.dialog) {
-        EditorDialog.DiscardChanges -> {
+        EditorDialog.DiscardChanges, EditorDialog.DiscardBeforeHistory -> {
             ConfirmDialog(
                 title = stringResource(R.string.editor_discard_title),
                 body = stringResource(R.string.editor_discard_body),
@@ -183,13 +191,13 @@ private fun EditorFields(vm: EntryEditorViewModel) {
         stringResource(R.string.field_url),
         Modifier.fillMaxWidth(),
         keyboardType = KeyboardType.Uri,
-        trailing = if (editing) ({ CopyButton(R.string.editor_copy_url, vm.url, vm::onCopy) }) else null,
+        trailing = if (editing) ({ CopyButton(R.string.editor_copy_url, vm.url, vm.copy::invoke) }) else null,
     )
     StoredFormTextField(
         vm.username,
         stringResource(R.string.field_username),
         Modifier.fillMaxWidth(),
-        trailing = if (editing) ({ CopyButton(R.string.editor_copy_username, vm.username, vm::onCopy) }) else null,
+        trailing = if (editing) ({ CopyButton(R.string.editor_copy_username, vm.username, vm.copy::invoke) }) else null,
     )
     StoredSecureTextField(
         vm.password,
@@ -210,21 +218,26 @@ private fun CopyButton(
 }
 
 /**
- * "Versi N · diubah <tanggal, jam>" of the current version (REQ-13.11). Plain text for now: the history screen
- * it will open comes in spec 3 (entry-history).
+ * "Versi N · diubah <tanggal, jam>" of the current version (REQ-13.11), a button with a chevron that opens
+ * "Riwayat versi" (REQ-22.1). TalkBack reads "Riwayat versi" before the row's text.
  */
 @Composable
 private fun VersionRow(
     versionNo: Int,
     changedAt: Long,
+    onClick: () -> Unit,
 ) {
     val c = StoredTheme.colors
+    val label = stringResource(R.string.history_title)
     Row(
         Modifier
             .fillMaxWidth()
+            .heightIn(min = StoredSpacing.minTouch)
             .clip(StoredTheme.shapes.medium)
             .background(c.surface)
             .border(1.dp, c.line, StoredTheme.shapes.medium)
+            .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
             .padding(horizontal = StoredSpacing.m, vertical = 14.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(StoredSpacing.s),
@@ -234,7 +247,9 @@ private fun VersionRow(
             stringResource(R.string.editor_version_line, versionNo, formatChangedAt(changedAt)),
             style = StoredTheme.typography.body,
             color = c.ink2,
+            modifier = Modifier.weight(1f),
         )
+        Icon(StoredIcons.ChevronRight, contentDescription = null, tint = c.ink3, modifier = Modifier.size(20.dp))
     }
 }
 
