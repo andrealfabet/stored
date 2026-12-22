@@ -4,11 +4,13 @@ import io.github.andrealfabet.stored.crypto.EntryCipher
 import io.github.andrealfabet.stored.crypto.SealedBox
 import io.github.andrealfabet.stored.data.dao.EntryDao
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
+import io.github.andrealfabet.stored.data.dao.VersionProjection
 import io.github.andrealfabet.stored.data.entity.EntryEntity
 import io.github.andrealfabet.stored.data.entity.EntryVersionEntity
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.Flow
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.withContext
 import java.util.UUID
 
@@ -28,6 +30,18 @@ data class CurrentVersionInfo(
 )
 
 /**
+ * One version as the history shows it (spec 3): its fields and when it was written, never the password.
+ * [changeNote] is written by the system only, e.g. `restored:3` (spec 3 ADR-21).
+ */
+data class VersionInfo(
+    val versionId: String,
+    val versionNo: Int,
+    val fields: EntryFields,
+    val createdAt: Long,
+    val changeNote: String?,
+)
+
+/**
  * The version operations the use cases need (task 18.6), so they can be tested without Room.
  * [EntryRepository] is the real one.
  */
@@ -37,15 +51,38 @@ interface EntryVersions {
         password: CharArray,
     ): String
 
+    /** Appends a version; [changeNote] marks where it came from, e.g. a restore (spec 3 ADR-21). */
     suspend fun newVersion(
         entryId: String,
         fields: EntryFields,
         password: CharArray,
+        changeNote: String? = null,
     ): Int
 
     suspend fun currentInfo(entryId: String): CurrentVersionInfo?
 
     suspend fun decryptCurrent(entryId: String): CharArray?
+
+    /** Every version of an entry, newest first, emitting again after each write (REQ-22.3). */
+    fun observeVersions(entryId: String): Flow<List<VersionInfo>>
+
+    /** Version [versionNo] of an entry, or null if there is none. */
+    suspend fun version(
+        entryId: String,
+        versionNo: Int,
+    ): VersionInfo?
+
+    /** Decrypts the password of version [versionNo]; null if there is no such version. The caller wipes it. */
+    suspend fun decryptVersion(
+        entryId: String,
+        versionNo: Int,
+    ): CharArray?
+
+    /**
+     * Whether each version's password differs from the version before it, by version number (spec 3 ADR-20).
+     * Only the outcome leaves; no password does. Throws [VaultLockedException] when locked.
+     */
+    suspend fun passwordChanges(entryId: String): Map<Int, PasswordState>
 }
 
 /** The vault is locked: there is no fieldKey to encrypt or decrypt with. */
@@ -84,7 +121,7 @@ class EntryRepository(
         val at = now()
         dao.insertNewOnTop(
             EntryEntity(id = entryId, currentVersionId = versionId, createdAt = at),
-            version(entryId, versionId, fields, box, at),
+            versionRow(entryId, versionId, fields, box, at),
         )
         return entryId
     }
@@ -94,11 +131,12 @@ class EntryRepository(
         entryId: String,
         fields: EntryFields,
         password: CharArray,
+        changeNote: String?,
     ): Int {
         val versionId = newId()
         val box = seal(entryId, versionId, password)
         // version_no is replaced inside the DAO transaction.
-        return dao.appendVersion(version(entryId, versionId, fields, box, now()))
+        return dao.appendVersion(versionRow(entryId, versionId, fields, box, now()).copy(changeNote = changeNote))
     }
 
     /** Marks entries deleted; they leave the list but can still be restored (REQ-16.2, REQ-17.5). */
@@ -137,6 +175,52 @@ class EntryRepository(
         }
     }
 
+    override fun observeVersions(entryId: String): Flow<List<VersionInfo>> =
+        dao.observeVersions(entryId).map { rows -> rows.map { it.toInfo() } }
+
+    override suspend fun version(
+        entryId: String,
+        versionNo: Int,
+    ): VersionInfo? =
+        dao.version(entryId, versionNo)?.let { row ->
+            val fields = EntryFields(row.title, row.url, row.username)
+            VersionInfo(row.id, row.versionNo, fields, row.createdAt, row.changeNote)
+        }
+
+    private fun VersionProjection.toInfo(): VersionInfo {
+        val fields = EntryFields(title, url, username)
+        return VersionInfo(id, versionNo, fields, createdAt, changeNote)
+    }
+
+    /**
+     * Decrypts the password of version [versionNo] (REQ-24.3). Throws
+     * [io.github.andrealfabet.stored.crypto.AuthenticationFailedException] for a tampered value and
+     * [VaultLockedException] when locked.
+     */
+    override suspend fun decryptVersion(
+        entryId: String,
+        versionNo: Int,
+    ): CharArray? {
+        val row = dao.version(entryId, versionNo) ?: return null
+        return withFieldKey { key ->
+            cipher.open(key, row.entryId, row.id, SealedBox(row.passwordNonce, row.passwordCt))
+        }
+    }
+
+    /**
+     * ADR-20: one fieldKey copy for the whole history, every version decrypted oldest first and compared with the
+     * last readable one before it, each password zero-filled right after.
+     */
+    override suspend fun passwordChanges(entryId: String): Map<Int, PasswordState> {
+        val secrets = dao.versionSecrets(entryId)
+        if (secrets.isEmpty()) return emptyMap()
+        return withFieldKey { key ->
+            comparePasswords(secrets, { it.versionNo }) { secret ->
+                cipher.open(key, entryId, secret.id, SealedBox(secret.passwordNonce, secret.passwordCt))
+            }
+        }
+    }
+
     private suspend fun seal(
         entryId: String,
         versionId: String,
@@ -154,7 +238,7 @@ class EntryRepository(
         }
 
     /** A version row numbered 1; [EntryDao.appendVersion] renumbers it for later versions. */
-    private fun version(
+    private fun versionRow(
         entryId: String,
         versionId: String,
         fields: EntryFields,

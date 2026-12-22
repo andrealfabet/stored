@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.domain
 
+import io.github.andrealfabet.stored.crypto.constantTimeEquals
 import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.EntryVersions
 
@@ -75,20 +76,6 @@ class SaveEntryVersion(
                 url = draft.url.trim().ifEmpty { null },
                 username = draft.username.trim().ifEmpty { null },
             )
-        }
-
-        /** Compares without stopping at the first difference, so timing says nothing about the content. */
-        internal fun constantTimeEquals(
-            a: CharArray,
-            b: CharArray,
-        ): Boolean {
-            var diff = a.size xor b.size
-            for (i in 0 until maxOf(a.size, b.size)) {
-                val x = if (i < a.size) a[i].code else 0
-                val y = if (i < b.size) b[i].code else 0
-                diff = diff or (x xor y)
-            }
-            return diff == 0
         }
     }
 }
