@@ -8,6 +8,8 @@ import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeLeft
 import androidx.fragment.app.FragmentActivity
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -23,6 +25,7 @@ import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.VaultServices
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.editor.EDITOR_CONFIRM_TAG
 import io.github.andrealfabet.stored.ui.editor.EDITOR_SAVE_TAG
 import io.github.andrealfabet.stored.ui.lock.LockFlow
 import kotlinx.coroutines.runBlocking
@@ -200,8 +203,8 @@ class OnboardingFlowTest {
         assertEmptyVault()
     }
 
-    @Test
-    fun tapOnASavedEntryCopiesItsPassword() {
+    /** Sets up a vault and saves one entry "GitHub" through the form. */
+    private fun vaultWithOneEntry() {
         setApp()
         gate.available = false
         createPin()
@@ -209,8 +212,27 @@ class OnboardingFlowTest {
         compose.onNodeWithContentDescription("Judul").performTextInput("GitHub")
         compose.onNodeWithContentDescription("Password").performTextInput("k7#Qm2vX!pL9")
         compose.onNodeWithTag(EDITOR_SAVE_TAG).performClick()
-
         compose.waitUntil(5_000) { compose.onAllNodesWithText("GitHub").fetchSemanticsNodes().isNotEmpty() }
+    }
+
+    @Test
+    fun deleteFromTheFormOffersUrungkanOnTheList() {
+        vaultWithOneEntry()
+        compose.onNodeWithText("GitHub").performTouchInput { swipeLeft() }
+        compose.onNodeWithText("Edit entri").assertExists()
+        compose.onNodeWithText("Hapus entri").performClick()
+        compose.onNodeWithTag(EDITOR_CONFIRM_TAG).performClick()
+
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("GitHub dihapus").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("Vault masih kosong").assertExists()
+        compose.onNodeWithText("Urungkan").performClick()
+        compose.waitUntil(5_000) { compose.onAllNodesWithText("GitHub").fetchSemanticsNodes().isNotEmpty() }
+        compose.onNodeWithText("GitHub dihapus").assertDoesNotExist()
+    }
+
+    @Test
+    fun tapOnASavedEntryCopiesItsPassword() {
+        vaultWithOneEntry()
         compose.onNodeWithText("GitHub").performClick()
         compose.waitUntil(5_000) { clips.isNotEmpty() }
         assertEquals(listOf("k7#Qm2vX!pL9"), clips)

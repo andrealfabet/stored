@@ -122,6 +122,11 @@
     <string name="entry_copied_announce">Password %1$s disalin</string>
     <string name="copy_read_failed">Password tidak bisa dibaca</string>
     <string name="reveal_action">Lihat password</string>
+    <string name="row_edit">Edit</string>
+    <string name="row_delete">Hapus</string>
+    <string name="undo_deleted_one">%1$s dihapus</string>
+    <string name="undo_deleted_unknown">Entri dihapus</string>
+    <string name="undo_action">Urungkan</string>
     <plurals name="reveal_length">
         <item quantity="other">%1$d karakter</item>
     </plurals>

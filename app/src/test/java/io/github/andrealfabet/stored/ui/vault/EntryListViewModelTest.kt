@@ -47,7 +47,7 @@ class EntryListViewModelTest {
         return EntryListViewModel(
             rows.filterNotNull(),
             mode,
-            PasswordAccess(
+            EntryAccess(
                 copy = { id -> copyResult.also { if (it == CopyResult.Copied) copied += id } },
                 read = { readResult },
             ),
@@ -248,7 +248,7 @@ class EntryListViewModelTest {
             EntryListViewModel(
                 rows.filterNotNull(),
                 mode,
-                PasswordAccess(
+                EntryAccess(
                     copy = { id ->
                         if (id == "a") release.await()
                         order += id

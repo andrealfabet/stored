@@ -66,7 +66,7 @@ class EntryListScreenTest {
         EntryListViewModel(
             rows,
             flowOf(mode),
-            PasswordAccess(
+            EntryAccess(
                 copy = { id ->
                     synchronized(copies) { copies += id }
                     copyResult

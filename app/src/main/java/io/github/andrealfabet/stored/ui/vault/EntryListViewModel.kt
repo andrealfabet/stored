@@ -28,6 +28,7 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import java.util.Locale
+import java.util.concurrent.ConcurrentHashMap
 
 sealed interface EntryListUiState {
     data object Loading : EntryListUiState
@@ -55,12 +56,16 @@ sealed interface PasswordRead {
 }
 
 /**
- * The list's only ways to a password: [copy] hands it to the clipboard (CopyPassword), [read] decrypts it for the
- * popup. Neither leaves plaintext in the ViewModel.
+ * What the list may do to entries. [copy] hands a password to the clipboard (CopyPassword) and [read] decrypts
+ * one for the popup; neither leaves plaintext in the ViewModel. [softDelete], [restore] and [purge] are the
+ * repository's delete steps (ADR-15).
  */
-class PasswordAccess(
+class EntryAccess(
     val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
     val read: suspend (String) -> PasswordRead? = { null },
+    val softDelete: suspend (List<String>) -> Unit = {},
+    val restore: suspend (List<String>) -> Unit = {},
+    val purge: suspend (List<String>) -> Unit = {},
 )
 
 /** One-off message over the list. */
@@ -100,7 +105,7 @@ const val COPY_TRACE = "stored.copy"
 class EntryListViewModel(
     rows: Flow<List<EntryRowProjection>>,
     sortMode: Flow<SortMode>,
-    private val passwords: PasswordAccess = PasswordAccess(),
+    private val entries: EntryAccess = EntryAccess(),
     private val trace: PerfTrace = PerfTrace.None,
     private val locale: () -> Locale = Locale::getDefault,
     private val compute: CoroutineDispatcher = Dispatchers.Default,
@@ -118,6 +123,12 @@ class EntryListViewModel(
     /** Message shown over the list, if any. */
     val notice: StateFlow<ListNotice?> = noticeFlow
 
+    /** Last known title of every entry shown, for "<judul> dihapus" after the row is gone. */
+    private val titles = ConcurrentHashMap<String, String>()
+
+    /** Delete with "Urungkan" (REQ-16.2 to REQ-16.6). */
+    val deletes = UndoDeletes(viewModelScope, entries, titles::get)
+
     private val revealIdFlow = MutableStateFlow<String?>(null)
 
     /** Entry whose "Lihat password" popup is open, if any (REQ-15.1). The password itself is not kept here. */
@@ -132,10 +143,12 @@ class EntryListViewModel(
     private var noticeTimer: Job? = null
 
     val state: StateFlow<EntryListUiState> =
-        combine(rows, sortMode) { projections, mode -> ListOrder.sort(projections, mode, locale()) }
-            .combine(snapshotFlow { query.text.toString() }.distinctUntilChanged()) { sorted, text ->
-                listState(sorted, ListOrder.filter(sorted, text), locale())
-            }.flowOn(compute)
+        combine(rows, sortMode) { projections, mode ->
+            projections.forEach { titles[it.id] = it.title }
+            ListOrder.sort(projections, mode, locale())
+        }.combine(snapshotFlow { query.text.toString() }.distinctUntilChanged()) { sorted, text ->
+            listState(sorted, ListOrder.filter(sorted, text), locale())
+        }.flowOn(compute)
             .stateIn(viewModelScope, SharingStarted.Eagerly, EntryListUiState.Loading)
 
     /**
@@ -180,7 +193,7 @@ class EntryListViewModel(
      * dibaca" (REQ-14.4) and closes the popup.
      */
     suspend fun readPassword(id: String): CharArray? {
-        val result = withContext(compute) { passwords.read(id) }
+        val result = withContext(compute) { entries.read(id) }
         if (result is PasswordRead.Ok) return result.chars
         onRevealClosed()
         if (result == PasswordRead.Failed) show(ListNotice.ReadFailed)
@@ -192,7 +205,7 @@ class EntryListViewModel(
         viewModelScope.launch {
             val result =
                 copies.withLock {
-                    trace.section(COPY_TRACE) { withContext(compute) { passwords.copy(id) } }
+                    trace.section(COPY_TRACE) { withContext(compute) { entries.copy(id) } }
                 }
             when (result) {
                 CopyResult.Copied -> markCopied(id)
@@ -227,6 +240,7 @@ class EntryListViewModel(
 
     override fun onCleared() {
         query.clearText()
+        titles.clear()
     }
 }
 

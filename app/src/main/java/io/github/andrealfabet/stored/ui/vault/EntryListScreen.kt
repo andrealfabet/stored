@@ -62,11 +62,13 @@ fun EntryListRoute(
     vm: EntryListViewModel,
     onAddEntry: () -> Unit,
     onSettings: () -> Unit,
+    onEdit: (String) -> Unit = {},
 ) {
     val state by vm.state.collectAsStateWithLifecycle()
     val copiedId by vm.copiedId.collectAsStateWithLifecycle()
     val notice by vm.notice.collectAsStateWithLifecycle()
     val revealId by vm.revealId.collectAsStateWithLifecycle()
+    val undo by vm.deletes.state.collectAsStateWithLifecycle()
     EntryListScreen(
         state,
         vm.query,
@@ -76,13 +78,17 @@ fun EntryListRoute(
         notice = notice,
         onTap = vm::onTap,
         reveal = RevealActions(revealId, vm::onReveal, vm::readPassword, vm::copyNow, vm::onRevealClosed),
+        onEdit = onEdit,
+        onDelete = { vm.deletes.delete(listOf(it)) },
+        undo = undo,
+        onUndo = vm.deletes::undo,
     )
 }
 
 /**
  * The `vault` route (REQ-11.1, REQ-11.2, REQ-12): nothing while the first rows load, ui-05 without live entries,
- * ui-06 otherwise, with the search field over [query]. Sort chip and row gestures arrive in later tasks (21.3 to
- * 22.3).
+ * ui-06 otherwise, with the search field over [query]. The "Urungkan" snackbar for [undo] shows over every state,
+ * since deleting the last entry leads to ui-05 (REQ-16.2). Select mode, sort chip and drag arrive in 21.6 to 22.3.
  */
 @Composable
 fun EntryListScreen(
@@ -94,31 +100,70 @@ fun EntryListScreen(
     notice: ListNotice? = null,
     onTap: (String, TapTiming?) -> Unit = { _, _ -> },
     reveal: RevealActions = RevealActions(),
+    onEdit: (String) -> Unit = {},
+    onDelete: (String) -> Unit = {},
+    undo: UndoDelete? = null,
+    onUndo: () -> Unit = {},
 ) {
-    when (state) {
-        EntryListUiState.Loading -> {
-            Box(Modifier.fillMaxSize().background(StoredTheme.colors.background))
-        }
+    val rows = RowsActions(copiedId, onTap, reveal, onEdit, onDelete)
+    Box(Modifier.fillMaxSize()) {
+        when (state) {
+            EntryListUiState.Loading -> {
+                Box(Modifier.fillMaxSize().background(StoredTheme.colors.background))
+            }
 
-        EntryListUiState.Empty -> {
-            EmptyVaultScreen(onAddEntry, onSettings)
-        }
+            EntryListUiState.Empty -> {
+                EmptyVaultScreen(onAddEntry, onSettings)
+            }
 
-        is EntryListUiState.Content -> {
-            EntryList(query, notice, onAddEntry, onSettings) { EntryRows(state.rows, copiedId, onTap, reveal) }
-        }
+            is EntryListUiState.Content -> {
+                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings) {
+                    EntryRows(state.rows, rows)
+                }
+            }
 
-        EntryListUiState.NoMatch -> {
-            EntryList(query, notice, onAddEntry, onSettings) { NoMatch() }
+            EntryListUiState.NoMatch -> {
+                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings) { NoMatch() }
+            }
+        }
+        if (undo != null) {
+            UndoSnackbar(undo, onUndo, Modifier.align(Alignment.BottomCenter))
         }
     }
 }
+
+/** "<judul> dihapus" with "Urungkan", where the Tambah button sits (ui-07). */
+@Composable
+private fun UndoSnackbar(
+    undo: UndoDelete,
+    onUndo: () -> Unit,
+    modifier: Modifier,
+) {
+    val message =
+        undo.title?.let { stringResource(R.string.undo_deleted_one, it) }
+            ?: stringResource(R.string.undo_deleted_unknown)
+    StoredSnackbar(
+        message,
+        modifier.safeDrawingPadding().fillMaxWidth().padding(start = 16.dp, end = 16.dp, bottom = 24.dp),
+        actionLabel = stringResource(R.string.undo_action),
+        onAction = onUndo,
+    )
+}
+
+/** What each row needs from the screen. */
+private class RowsActions(
+    val copiedId: String?,
+    val onTap: (String, TapTiming?) -> Unit,
+    val reveal: RevealActions,
+    val onEdit: (String) -> Unit,
+    val onDelete: (String) -> Unit,
+)
 
 @Composable
 private fun EntryList(
     query: TextFieldState,
     notice: ListNotice?,
-    onAddEntry: () -> Unit,
+    onAddEntry: (() -> Unit)?,
     onSettings: () -> Unit,
     body: @Composable () -> Unit,
 ) {
@@ -132,12 +177,15 @@ private fun EntryList(
         SearchField(query, Modifier.padding(start = 16.dp, end = 16.dp, bottom = 12.dp))
         Box(Modifier.weight(1f).fillMaxWidth()) {
             body()
-            StoredButton(
-                text = stringResource(R.string.vault_add),
-                onClick = onAddEntry,
-                icon = StoredIcons.Plus,
-                modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp),
-            )
+            // Hidden while the Urungkan snackbar takes its place (ui-07).
+            if (onAddEntry != null) {
+                StoredButton(
+                    text = stringResource(R.string.vault_add),
+                    onClick = onAddEntry,
+                    icon = StoredIcons.Plus,
+                    modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp),
+                )
+            }
             if (notice != null) {
                 StoredSnackbar(
                     stringResource(notice.message),
@@ -157,12 +205,10 @@ private val ListNotice.message: Int
 @Composable
 private fun EntryRows(
     rows: List<EntryListRow>,
-    copiedId: String?,
-    onTap: (String, TapTiming?) -> Unit,
-    reveal: RevealActions,
+    actions: RowsActions,
 ) {
-    CopyAnnouncer(rows.firstOrNull { it.id == copiedId }?.title)
-    RevealFor(rows, reveal)
+    CopyAnnouncer(rows.firstOrNull { it.id == actions.copiedId }?.title)
+    RevealFor(rows, actions.reveal)
     LazyColumn(
         Modifier.fillMaxSize().testTag(ENTRY_LIST_TAG),
         // Room under the last row for the Tambah button.
@@ -173,9 +219,14 @@ private fun EntryRows(
                 row,
                 first = index == 0,
                 last = index == rows.lastIndex,
-                copied = row.id == copiedId,
-                onTap = { onTap(row.id, it) },
-                onReveal = { reveal.onOpen(row.id) },
+                copied = row.id == actions.copiedId,
+                actions =
+                    RowCallbacks(
+                        onTap = { actions.onTap(row.id, it) },
+                        onReveal = { actions.reveal.onOpen(row.id) },
+                        onEdit = { actions.onEdit(row.id) },
+                        onDelete = { actions.onDelete(row.id) },
+                    ),
             )
         }
     }
