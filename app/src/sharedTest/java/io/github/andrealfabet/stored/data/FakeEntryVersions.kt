@@ -73,8 +73,11 @@ class FakeEntryVersions : EntryVersions {
 
     override suspend fun decryptCurrent(entryId: String): CharArray? {
         if (locked) throw VaultLockedException()
-        if (entryId in tampered) throw AuthenticationFailedException()
-        return versions[entryId]?.last()?.password?.copyOf()?.also { handedOut += it }
+        val current = versions[entryId]?.last() ?: return null
+        if (entryId in tampered || (entryId to current.versionNo) in tamperedVersions) {
+            throw AuthenticationFailedException()
+        }
+        return current.password.copyOf().also { handedOut += it }
     }
 
     override fun observeVersions(entryId: String): Flow<List<VersionInfo>> =
@@ -90,8 +93,8 @@ class FakeEntryVersions : EntryVersions {
         versionNo: Int,
     ): CharArray? {
         if (locked) throw VaultLockedException()
-        if (entryId in tampered) throw AuthenticationFailedException()
         val version = versions[entryId]?.firstOrNull { it.versionNo == versionNo } ?: return null
+        if (entryId in tampered || (entryId to versionNo) in tamperedVersions) throw AuthenticationFailedException()
         return version.password.copyOf().also { handedOut += it }
     }
 

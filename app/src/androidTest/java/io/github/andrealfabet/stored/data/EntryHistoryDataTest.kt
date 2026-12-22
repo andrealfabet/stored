@@ -3,7 +3,12 @@ package io.github.andrealfabet.stored.data
 import android.content.Context
 import androidx.test.core.app.ApplicationProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.crypto.AuthenticationFailedException
+import io.github.andrealfabet.stored.crypto.EntryCipher
+import io.github.andrealfabet.stored.crypto.SealedBox
 import io.github.andrealfabet.stored.data.dao.VersionProjection
+import io.github.andrealfabet.stored.domain.RestoreResult
+import io.github.andrealfabet.stored.domain.RestoreVersion
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
@@ -16,6 +21,7 @@ import kotlinx.coroutines.withTimeout
 import org.junit.After
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -23,7 +29,7 @@ import org.junit.Before
 import org.junit.Test
 import org.junit.runner.RunWith
 
-/** Tasks 24.1 and 24.2 against Room + SQLCipher: history queries, notes, password changes (REQ-22.3 to REQ-24.2). */
+/** Tasks 24.1 to 24.4 against Room + SQLCipher: history queries, password changes, Pulihkan (REQ-22.3 to REQ-24.8). */
 @RunWith(AndroidJUnit4::class)
 class EntryHistoryDataTest {
     private val context: Context = ApplicationProvider.getApplicationContext()
@@ -192,4 +198,68 @@ class EntryHistoryDataTest {
         val lockedRepo = EntryRepository(open.db.entryDao(), fieldKeyCopy = { null }, crypto = Dispatchers.Default)
         assertThrows(VaultLockedException::class.java) { runBlocking { lockedRepo.passwordChanges(id) } }
     }
+
+    @Test
+    fun restoreEncryptsAgainForTheNewVersionAndLeavesOldOnesAlone() =
+        runBlocking {
+            val id = threeVersions()
+            val dao = open.db.entryDao()
+            val before = dao.versionsOf(id)
+
+            assertEquals(RestoreResult.Restored(from = 1, newVersionNo = 4), RestoreVersion(repo)(id, 1))
+
+            val after = dao.versionsOf(id)
+            // Versions 1 to 3 are unchanged, byte for byte (REQ-24.7, REQ-20.3).
+            before.zip(after.take(3)).forEach { (old, now) ->
+                assertEquals(old.id, now.id)
+                assertEquals(old.title, now.title)
+                assertEquals(old.username, now.username)
+                assertArrayEquals(old.passwordCt, now.passwordCt)
+                assertArrayEquals(old.passwordNonce, now.passwordNonce)
+                assertEquals(old.createdAt, now.createdAt)
+            }
+            val restored = after[3]
+            val v1 = after[0]
+            assertEquals("budi-dev", restored.username)
+            assertEquals("restored:1", restored.changeNote)
+            // New ciphertext and nonce, not a copy of version 1's (REQ-24.3).
+            assertFalse(restored.passwordCt.contentEquals(v1.passwordCt))
+            assertFalse(restored.passwordNonce.contentEquals(v1.passwordNonce))
+            // It opens with the new version's AAD only.
+            val box = SealedBox(restored.passwordNonce, restored.passwordCt)
+            assertArrayEquals("one".toCharArray(), EntryCipher().open(fieldKey.copyOf(), id, restored.id, box))
+            assertThrows(AuthenticationFailedException::class.java) {
+                EntryCipher().open(fieldKey.copyOf(), id, v1.id, box)
+            }
+            // It is the current version, and "Terakhir diubah" uses its time (REQ-24.8).
+            assertEquals(restored.id, dao.currentVersion(id)!!.id)
+            assertArrayEquals("one".toCharArray(), repo.decryptCurrent(id))
+            assertEquals(
+                restored.createdAt,
+                repo
+                    .observeRows()
+                    .first()
+                    .single { it.id == id }
+                    .changedAt,
+            )
+        }
+
+    @Test
+    fun restoringTheCurrentContentWritesNothing() =
+        runBlocking {
+            val id = threeVersions()
+            val count =
+                open.db
+                    .entryDao()
+                    .versionsOf(id)
+                    .size
+            assertEquals(RestoreResult.Unchanged(3), RestoreVersion(repo)(id, 3))
+            assertEquals(
+                count,
+                open.db
+                    .entryDao()
+                    .versionsOf(id)
+                    .size,
+            )
+        }
 }
