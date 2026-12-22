@@ -14,6 +14,7 @@ import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
 import io.github.andrealfabet.stored.data.StoredDatabase
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.data.backup.SnapshotStore
 import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -62,6 +63,7 @@ class SessionManagerDeviceTest {
                 keystore,
                 DataStoreSecurityPrefs.create(prefsFile, scope),
                 DataStoreListPrefs.create(listPrefsFile, scope),
+                SnapshotStore(blobDir),
             )
         runBlocking { storage.eraseAll() }
     }

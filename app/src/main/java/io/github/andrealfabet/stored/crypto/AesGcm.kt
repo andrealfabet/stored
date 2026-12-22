@@ -32,9 +32,20 @@ class AesGcm(
         key: ByteArray,
         plaintext: ByteArray,
         aad: ByteArray,
+    ): SealedBox = seal(key, plaintext, aad, ByteArray(NONCE_BYTES).also(random::nextBytes))
+
+    /**
+     * Seals with a [nonce] the caller already chose, for a backup file whose header carries the nonce and is itself
+     * the AAD (spec 4 design.md section 4). The caller must never reuse a nonce with the same key.
+     */
+    fun seal(
+        key: ByteArray,
+        plaintext: ByteArray,
+        aad: ByteArray,
+        nonce: ByteArray,
     ): SealedBox {
         requireKey(key)
-        val nonce = ByteArray(NONCE_BYTES).also(random::nextBytes)
+        require(nonce.size == NONCE_BYTES) { "GCM nonce must be $NONCE_BYTES bytes" }
         val cipher = Cipher.getInstance(TRANSFORMATION)
         cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, ALGORITHM), GCMParameterSpec(TAG_BITS, nonce))
         cipher.updateAAD(aad)

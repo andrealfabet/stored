@@ -1,6 +1,7 @@
 package io.github.andrealfabet.stored.security
 
 import androidx.annotation.VisibleForTesting
+import io.github.andrealfabet.stored.crypto.Hkdf
 import io.github.andrealfabet.stored.crypto.KeyHierarchy
 import io.github.andrealfabet.stored.crypto.VaultKeys
 import io.github.andrealfabet.stored.crypto.WrongPinException
@@ -333,6 +334,15 @@ class SessionManager(
      * even if [lock] zeroes the session's keys meanwhile; the caller zero-fills it when done.
      */
     fun fieldKeyCopy(): ByteArray? = synchronized(guard) { keys?.fieldKey?.copyOf() }
+
+    /**
+     * The key of the pre-import snapshot, HKDF(VK, "stored/snapshot/v1") (spec 4 ADR-27), or null while locked.
+     * Derived on each call, so it lives only as long as the caller keeps it; the caller zero-fills it.
+     */
+    fun snapshotKeyCopy(): ByteArray? =
+        synchronized(guard) {
+            keys?.vk?.let { Hkdf.deriveKey(it, Hkdf.INFO_SNAPSHOT_KEY) }
+        }
 
     /**
      * Entries still marked deleted are removed for good on lock and on every unlock (REQ-16.7, ADR-15). A failed

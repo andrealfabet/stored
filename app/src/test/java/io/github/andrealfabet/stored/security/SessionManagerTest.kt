@@ -10,6 +10,7 @@ import io.github.andrealfabet.stored.data.KeyBlob
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.data.backup.SnapshotStore
 import io.github.andrealfabet.stored.domain.SortMode
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -35,7 +36,8 @@ class SessionManagerTest {
     private val clock = FakeMonotonicClock()
     private val limiter = AttemptLimiter(prefs, clock)
     private val listPrefs = InMemoryListPrefs()
-    private val storage by lazy { VaultStorage(blobs, database, keystore, prefs, listPrefs) }
+    private val snapshots by lazy { SnapshotStore(File(tmp.root, "vault")) }
+    private val storage by lazy { VaultStorage(blobs, database, keystore, prefs, listPrefs, snapshots) }
     private val unconfined = SessionDispatchers(Dispatchers.Unconfined, Dispatchers.Unconfined)
 
     private fun newSession() = SessionManager(hierarchy, storage, limiter, unconfined)

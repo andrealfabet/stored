@@ -1,6 +1,8 @@
 package io.github.andrealfabet.stored.data
 
 import io.github.andrealfabet.stored.crypto.AuthenticationFailedException
+import io.github.andrealfabet.stored.data.backup.BackupEntry
+import io.github.andrealfabet.stored.data.backup.BackupVersion
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.map
@@ -24,6 +26,9 @@ class FakeEntryVersions : EntryVersions {
     )
 
     val versions = mutableMapOf<String, MutableList<Version>>()
+
+    /** Manual order per entry, as exported and replaced; entries created here have none (0). */
+    val sortIndexes = mutableMapOf<String, Long>()
     val tampered = mutableSetOf<String>()
 
     /** Single versions that fail decryption, as entry id to version number. */
@@ -114,5 +119,37 @@ class FakeEntryVersions : EntryVersions {
             }
             version.password.copyOf().also { handedOut += it }
         }
+    }
+
+    override suspend fun exportAll(): List<BackupEntry> {
+        if (locked) throw VaultLockedException()
+        return versions.map { (entryId, list) ->
+            val exported =
+                list.map { v ->
+                    if (entryId in tampered || (entryId to v.versionNo) in tamperedVersions) {
+                        throw UnreadableEntryException()
+                    }
+                    BackupVersion(v.id, v.versionNo, v.at, v.fields, String(v.password).toByteArray(), v.changeNote)
+                }
+            BackupEntry(entryId, list.first().at, sortIndexes[entryId] ?: 0L, exported)
+        }
+    }
+
+    override suspend fun replaceAll(entries: List<BackupEntry>) {
+        if (locked) throw VaultLockedException()
+        versions.clear()
+        sortIndexes.clear()
+        for (entry in entries) {
+            versions[entry.id] =
+                entry.versions
+                    .map { v ->
+                        val password = String(v.password).toCharArray()
+                        Version(v.fields, password, v.versionNo, v.createdAt, v.changeNote, v.id)
+                    }
+                    .toMutableList()
+            sortIndexes[entry.id] = entry.sortIndex
+        }
+        writes++
+        changed.value++
     }
 }

@@ -86,4 +86,19 @@ class AesGcmTest {
     fun nonAes256KeyIsRefused() {
         assertThrows(IllegalArgumentException::class.java) { gcm.seal(ByteArray(16), plaintext, aad) }
     }
+
+    @Test
+    fun givenNonceIsUsedAsIs() {
+        val nonce = ByteArray(12) { (it * 7).toByte() }
+        val box = gcm.seal(key, plaintext, aad, nonce)
+        assertArrayEquals(nonce, box.nonce)
+        assertArrayEquals(plaintext, gcm.open(key, box, aad))
+        // Same key, nonce, AAD and plaintext give the same ciphertext: the nonce really is the one given.
+        assertArrayEquals(box.ciphertext, gcm.seal(key, plaintext, aad, nonce.copyOf()).ciphertext)
+    }
+
+    @Test
+    fun givenNonceMustBe96Bits() {
+        assertThrows(IllegalArgumentException::class.java) { gcm.seal(key, plaintext, aad, ByteArray(16)) }
+    }
 }
