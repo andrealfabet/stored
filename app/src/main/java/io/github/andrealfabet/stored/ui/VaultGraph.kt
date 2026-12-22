@@ -1,7 +1,11 @@
 package io.github.andrealfabet.stored.ui
 
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.lifecycle.SavedStateHandle
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
 import androidx.navigation.NavType
@@ -10,8 +14,11 @@ import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.navArgument
 import io.github.andrealfabet.stored.data.EntryRepository
+import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
+import io.github.andrealfabet.stored.domain.CopyPassword
 import io.github.andrealfabet.stored.domain.SecretClipboard
+import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.editor.EditorExit
@@ -19,7 +26,10 @@ import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
-import io.github.andrealfabet.stored.ui.vault.EmptyVaultScreen
+import io.github.andrealfabet.stored.ui.vault.EntryAccess
+import io.github.andrealfabet.stored.ui.vault.EntryListRoute
+import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
+import io.github.andrealfabet.stored.ui.vault.readForReveal
 
 /** Routes inside an open vault. The whole graph is dropped on lock (StoredRoot). */
 private object VaultRoutes {
@@ -29,27 +39,45 @@ private object VaultRoutes {
     const val EDITOR_NEW = "editor/new"
     const val ENTRY_ID = "entryId"
     const val EDITOR_EDIT = "editor/{$ENTRY_ID}"
+
+    fun edit(entryId: String) = "editor/$entryId"
 }
+
+/**
+ * What the vault graph needs. [openEntries] makes the entry repository over the open database; tests replace it.
+ */
+class VaultServices(
+    val session: SessionManager,
+    val gate: BiometricGate,
+    val prefs: SecurityPrefs,
+    val listPrefs: ListPrefs,
+    val clipboard: SecretClipboard,
+    val openEntries: () -> EntryRepository = {
+        EntryRepository(session.database.entryDao(), session::fieldKeyCopy)
+    },
+)
 
 /**
  * The vault graph. Its start screen is the first screen after setup and after every unlock (REQ-6.6).
  * The entry repository is made here because the database is open only while this graph exists.
  */
 @Composable
-fun VaultNavHost(
-    session: SessionManager,
-    gate: BiometricGate,
-    prefs: SecurityPrefs,
-    clipboard: SecretClipboard,
-) {
+fun VaultNavHost(services: VaultServices) {
+    val session = services.session
+    val gate = services.gate
+    val prefs = services.prefs
+    val clipboard = services.clipboard
     val nav = rememberNavController()
-    // Lazy: the database is opened on first use, so screens that never touch entries do not need it.
-    val entries = remember { lazy { EntryRepository(session.database.entryDao(), session::fieldKeyCopy) } }
+    val entries = remember { lazy(services.openEntries) }
     NavHost(nav, startDestination = VaultRoutes.LIST) {
-        composable(VaultRoutes.LIST) {
-            EmptyVaultScreen(
+        composable(VaultRoutes.LIST) { entry ->
+            val vm = viewModel { listViewModel(entries.value, services) }
+            DeletedFromEditor(entry.savedStateHandle, vm)
+            EntryListRoute(
+                vm,
                 onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
                 onSettings = { nav.navigate(VaultRoutes.SETTINGS) },
+                onEdit = { nav.navigate(VaultRoutes.edit(it)) },
             )
         }
         composable(VaultRoutes.EDITOR_NEW) {
@@ -80,7 +108,38 @@ fun VaultNavHost(
     }
 }
 
-/** Key under which the list's back stack entry receives the id of an entry deleted from the form (task 21.5). */
+/** An entry deleted in the form comes back here as an id; the list offers Urungkan for it (task 20.4, REQ-16.2). */
+@Composable
+private fun DeletedFromEditor(
+    handle: SavedStateHandle,
+    vm: EntryListViewModel,
+) {
+    val deleted by handle.getStateFlow<String?>(DELETED_ENTRY_KEY, null).collectAsStateWithLifecycle()
+    LaunchedEffect(deleted) {
+        val id = deleted ?: return@LaunchedEffect
+        handle.remove<String>(DELETED_ENTRY_KEY)
+        vm.deletes.deletedElsewhere(id)
+    }
+}
+
+private fun listViewModel(
+    repository: EntryRepository,
+    services: VaultServices,
+) = EntryListViewModel(
+    repository.observeRows(),
+    services.listPrefs.sortMode,
+    EntryAccess(
+        copy = CopyPassword(repository, services.clipboard)::invoke,
+        read = repository::readForReveal,
+        softDelete = { repository.softDelete(it) },
+        restore = { repository.restore(it) },
+        purge = { repository.purge(it) },
+    ),
+    // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
+    trace = AndroidPerfTrace(),
+)
+
+/** Key under which the list's back stack entry receives the id of an entry deleted from the form. */
 const val DELETED_ENTRY_KEY = "deleted_entry_id"
 
 /** Pops the form at [route]; a delete is handed to the screen below so it can offer Urungkan. */

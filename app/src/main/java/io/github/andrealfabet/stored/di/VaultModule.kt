@@ -14,6 +14,7 @@ import io.github.andrealfabet.stored.crypto.KeystoreKeys
 import io.github.andrealfabet.stored.data.DataStoreListPrefs
 import io.github.andrealfabet.stored.data.DataStoreSecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlobStore
+import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.data.VaultStorage
@@ -41,6 +42,7 @@ annotation class ApplicationScope
 /** The vault object graph (design.md section 2). Every security object is a process singleton. */
 @Module
 @InstallIn(SingletonComponent::class)
+@Suppress("TooManyFunctions") // One provider per singleton of the security object graph.
 object VaultModule {
     @Provides
     @Singleton
@@ -66,16 +68,23 @@ object VaultModule {
 
     @Provides
     @Singleton
+    fun listPrefs(
+        @ApplicationContext context: Context,
+    ): ListPrefs = DataStoreListPrefs.forContext(context)
+
+    @Provides
+    @Singleton
     fun vaultStorage(
         @ApplicationContext context: Context,
         keystore: KeystoreKeys,
         prefs: SecurityPrefs,
+        listPrefs: ListPrefs,
     ) = VaultStorage(
         KeyBlobStore.forContext(context),
         RoomVaultDatabaseFile(context),
         keystore,
         prefs,
-        DataStoreListPrefs.forContext(context),
+        listPrefs,
     )
 
     @Provides

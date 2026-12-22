@@ -30,6 +30,21 @@ data class StoredColors(
     val disabledInk: Color = Color(0xFF5E626A),
     /** Empty PIN dot ring. */
     val dotEmpty: Color = Color(0xFFA9ACB2),
+    /** Background of a selected row in select mode (ui-08). */
+    val selectedRow: Color = Color(0xFFEFEFEA),
+    /** Digits in the "Lihat password" popup (ui-15); upper case is ink, lower case ink2. */
+    val charDigit: Color = Color(0xFF2A4A8A),
+    /** Symbols in the "Lihat password" popup (ui-15). */
+    val charSymbol: Color = Color(0xFF8A2A45),
+    /** Entry avatar background and letter pairs of ui-06: blue, amber, grey, rose, green. */
+    val avatars: List<Pair<Color, Color>> =
+        listOf(
+            Color(0xFFE2E9F8) to Color(0xFF2A4A8A),
+            Color(0xFFFCEFC7) to Color(0xFF7A5600),
+            Color(0xFFE6E8EC) to Color(0xFF3D4450),
+            Color(0xFFF8E4E8) to Color(0xFF8A2A45),
+            Color(0xFFE3F2E9) to Color(0xFF1E6B45),
+        ),
 )
 
 val LocalStoredColors = staticCompositionLocalOf { StoredColors() }

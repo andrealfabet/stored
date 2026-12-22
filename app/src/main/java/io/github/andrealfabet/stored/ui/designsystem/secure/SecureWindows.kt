@@ -28,6 +28,7 @@ fun SecureDialog(
     onDismissRequest: () -> Unit,
     dismissOnBackPress: Boolean = true,
     dismissOnClickOutside: Boolean = true,
+    usePlatformDefaultWidth: Boolean = true,
     content: @Composable () -> Unit,
 ) {
     Dialog(
@@ -37,6 +38,7 @@ fun SecureDialog(
                 dismissOnBackPress = dismissOnBackPress,
                 dismissOnClickOutside = dismissOnClickOutside,
                 securePolicy = SecureFlagPolicy.SecureOn,
+                usePlatformDefaultWidth = usePlatformDefaultWidth,
             ),
         content = content,
     )

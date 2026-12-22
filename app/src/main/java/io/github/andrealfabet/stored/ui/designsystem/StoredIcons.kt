@@ -55,6 +55,9 @@ object StoredIcons {
             "M8 11V7a4 4 0 0 1 8 0v4",
         )
     val Plus = icon("Plus", "M12 5v14M5 12h14")
+    val Search = icon("Search", "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-3.5-3.5")
+    val Close = icon("Close", "M6 6l12 12M18 6L6 18")
+    val Edit = icon("Edit", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z", "M13.5 6.5l4 4")
     val Settings =
         icon(
             "Settings",
