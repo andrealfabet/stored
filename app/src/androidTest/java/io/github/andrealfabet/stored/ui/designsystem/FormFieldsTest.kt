@@ -93,6 +93,31 @@ class FormFieldsTest {
         compose.onNodeWithContentDescription(SHOW).assertWidthIsAtLeast(48.dp).assertHeightIsAtLeast(48.dp)
     }
 
+    /** What an accessibility service gets for the password field: the node the platform builds for it. */
+    private fun accessibilityText(): String {
+        val id = compose.onNodeWithContentDescription(PASSWORD).fetchSemanticsNode().id
+        var text = ""
+        compose.runOnIdle {
+            val info = view.accessibilityNodeProvider.createAccessibilityNodeInfo(id)
+            text = info?.text?.toString().orEmpty()
+        }
+        return text
+    }
+
+    @Test
+    fun hiddenPasswordIsNotGivenToAccessibility() {
+        setContent()
+        val hidden = accessibilityText()
+        assertTrue("STR-26: $hidden", SECRET !in hidden)
+        assertEquals("one bullet per character", SECRET.length, hidden.length)
+
+        compose.onNodeWithContentDescription(SHOW).performClick()
+        assertEquals("shown on request, for TalkBack users (REQ-15.9)", SECRET, accessibilityText())
+
+        compose.onNodeWithContentDescription(HIDE).performClick()
+        assertTrue(SECRET !in accessibilityText())
+    }
+
     private companion object {
         const val SECRET = "rahasia-9"
         const val TITLE = "Judul"

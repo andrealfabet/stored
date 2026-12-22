@@ -28,7 +28,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.editableText
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
@@ -68,6 +70,10 @@ fun StoredFormTextField(
  * Password field (REQ-13.4, REQ-13.5): hidden by default, shown only while the eye button is on. Uses
  * `KeyboardType.Password`, autocorrect off, and [NoPersonalizedLearning]. [trailing] comes after the eye button;
  * [supportingText] is a grey line under the field.
+ *
+ * While hidden, accessibility gets one bullet per character instead of the text, as a platform password EditText
+ * does; `BasicSecureTextField` alone hands the real text to every accessibility service (STR-26). With the eye on,
+ * the text is given as shown, so TalkBack users can still hear it on request (REQ-15.9).
  */
 @Composable
 fun StoredSecureTextField(
@@ -80,6 +86,8 @@ fun StoredSecureTextField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     var visible by remember { mutableStateOf(false) }
+    // Read in composition, so the bullets follow every edit.
+    val masked = if (visible) null else AnnotatedString(BULLET.repeat(state.text.length))
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(label, style = StoredTheme.typography.fieldLabel, color = StoredTheme.colors.ink2)
         NoPersonalizedLearning {
@@ -90,7 +98,11 @@ fun StoredSecureTextField(
                 interactionSource = interaction,
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, autoCorrectEnabled = false),
                 textObfuscationMode = if (visible) TextObfuscationMode.Visible else TextObfuscationMode.Hidden,
-                modifier = Modifier.semantics { contentDescription = label },
+                modifier =
+                    Modifier.semantics {
+                        contentDescription = label
+                        if (masked != null) editableText = masked
+                    },
                 decorator = { inner ->
                     FieldFrame(focused, error = false, inner = inner) {
                         EyeButton(visible) { visible = !visible }
@@ -148,3 +160,6 @@ internal fun FieldFrame(
         trailing?.invoke()
     }
 }
+
+/** What accessibility reads for each hidden password character. */
+private const val BULLET = "\u2022"
