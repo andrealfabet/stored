@@ -3,6 +3,7 @@ package io.github.andrealfabet.stored.ui.vault
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.runtime.snapshots.Snapshot
+import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.SortMode
@@ -29,6 +30,18 @@ class EntryListViewModelTest {
     private val rows = MutableStateFlow<List<EntryRowProjection>?>(null)
     private val mode = MutableStateFlow(SortMode.AZ)
 
+    /** ListPrefs over [mode], so a test can switch the saved order directly. */
+    private val prefs =
+        object : ListPrefs {
+            override val sortMode = mode
+
+            override suspend fun setSortMode(mode: SortMode) {
+                this.sortMode.value = mode
+            }
+
+            override suspend fun clear() = Unit
+        }
+
     private val main = UnconfinedTestDispatcher()
     private val copied = mutableListOf<String>()
     private var copyResult: CopyResult = CopyResult.Copied
@@ -47,7 +60,7 @@ class EntryListViewModelTest {
         val root = { Locale.ROOT }
         return EntryListViewModel(
             rows.filterNotNull(),
-            mode,
+            prefs,
             EntryAccess(
                 copy = { id -> copyResult.also { if (it == CopyResult.Copied) copied += id } },
                 read = { readResult },
@@ -249,7 +262,7 @@ class EntryListViewModelTest {
         val vm =
             EntryListViewModel(
                 rows.filterNotNull(),
-                mode,
+                prefs,
                 EntryAccess(
                     copy = { id ->
                         if (id == "a") release.await()
@@ -388,6 +401,17 @@ class EntryListViewModelTest {
                 ?.ids
                 ?.toSet(),
         )
+    }
+
+    @Test
+    fun choosingAnOrderSavesItAndResortsAtOnce() {
+        val vm = newVm()
+        rows.value = listOf(projection("a", "Alpha"), projection("b", "Beta"))
+        assertEquals(SortMode.AZ, vm.order.mode.value)
+        vm.order.choose(SortMode.ZA)
+        assertEquals(SortMode.ZA, mode.value)
+        assertEquals(SortMode.ZA, vm.order.mode.value)
+        assertEquals(listOf("Beta", "Alpha"), titles(vm))
     }
 
     private class RecordingTrace : PerfTrace {

@@ -5,6 +5,7 @@ import androidx.compose.foundation.text.input.clearText
 import androidx.compose.runtime.snapshotFlow
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.ListOrder
@@ -59,7 +60,7 @@ sealed interface PasswordRead {
 /**
  * What the list may do to entries. [copy] hands a password to the clipboard (CopyPassword) and [read] decrypts
  * one for the popup; neither leaves plaintext in the ViewModel. [softDelete], [restore] and [purge] are the
- * repository's delete steps (ADR-15).
+ * repository's delete steps (ADR-15); [order] is the manual order (REQ-18).
  */
 class EntryAccess(
     val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
@@ -67,6 +68,17 @@ class EntryAccess(
     val softDelete: suspend (List<String>) -> Unit = {},
     val restore: suspend (List<String>) -> Unit = {},
     val purge: suspend (List<String>) -> Unit = {},
+    val order: ManualOrderAccess = ManualOrderAccess(),
+)
+
+/**
+ * The manual order in the database: [apply] writes a dragged order in one transaction (ADR-13); [snapshot] and
+ * [restore] keep and put back every `sort_index` for "Urungkan" (REQ-18.7).
+ */
+class ManualOrderAccess(
+    val apply: suspend (List<String>) -> Unit = {},
+    val snapshot: suspend () -> Map<String, Long> = { emptyMap() },
+    val restore: suspend (Map<String, Long>) -> Unit = {},
 )
 
 /** One-off message over the list. */
@@ -105,7 +117,7 @@ const val COPY_TRACE = "stored.copy"
  */
 class EntryListViewModel(
     rows: Flow<List<EntryRowProjection>>,
-    sortMode: Flow<SortMode>,
+    prefs: ListPrefs,
     private val entries: EntryAccess = EntryAccess(),
     private val trace: PerfTrace = PerfTrace.None,
     private val locale: () -> Locale = Locale::getDefault,
@@ -133,6 +145,9 @@ class EntryListViewModel(
     /** Select mode (REQ-17). */
     val selection = Selection()
 
+    /** "Urutan: <mode>" and its sheet (REQ-18.1 to REQ-18.4). */
+    val order = SortChoice(viewModelScope, prefs, entries.order)
+
     private val revealIdFlow = MutableStateFlow<String?>(null)
 
     /** Entry whose "Lihat password" popup is open, if any (REQ-15.1). The password itself is not kept here. */
@@ -148,7 +163,7 @@ class EntryListViewModel(
 
     val state: StateFlow<EntryListUiState> =
         combine(
-            combine(rows, sortMode) { projections, mode ->
+            combine(rows, prefs.sortMode) { projections, mode ->
                 projections.forEach { titles[it.id] = it.title }
                 ListOrder.sort(projections, mode, locale())
             }.flowOn(compute),

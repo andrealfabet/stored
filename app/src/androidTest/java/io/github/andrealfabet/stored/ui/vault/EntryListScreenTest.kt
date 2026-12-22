@@ -16,6 +16,7 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -30,6 +31,7 @@ import androidx.compose.ui.test.swipeUp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.data.InMemoryListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.SortMode
@@ -37,7 +39,6 @@ import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.flowOf
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
 import org.junit.Assert.assertTrue
@@ -60,12 +61,20 @@ class EntryListScreenTest {
     private fun show(mode: SortMode = SortMode.AZ) {
         val vm = newVm(mode)
         compose.setContent { StoredTheme { ListRoute(vm) } }
+        awaitList()
     }
+
+    /** Rows are sorted off the main thread, which the test's idling does not wait for. */
+    private fun awaitList() =
+        compose.waitUntil(5_000) {
+            compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() ||
+                compose.onAllNodesWithText("Vault masih kosong").fetchSemanticsNodes().isNotEmpty()
+        }
 
     private fun newVm(mode: SortMode = SortMode.AZ) =
         EntryListViewModel(
             rows,
-            flowOf(mode),
+            InMemoryListPrefs(mode),
             EntryAccess(
                 copy = { id ->
                     synchronized(copies) { copies += id }

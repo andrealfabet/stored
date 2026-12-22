@@ -1,6 +1,7 @@
 package io.github.andrealfabet.stored.ui.vault
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,6 +19,7 @@ import androidx.compose.material3.SwipeToDismissBoxState
 import androidx.compose.material3.SwipeToDismissBoxValue
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -27,11 +29,16 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.layout.LayoutCoordinates
+import androidx.compose.ui.layout.LocalPinnableContainer
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
@@ -68,6 +75,13 @@ class RowCallbacks(
     val onEdit: () -> Unit = {},
     val onDelete: () -> Unit = {},
     val onLongPress: () -> Unit = {},
+    val moves: RowMoves = RowMoves(),
+)
+
+/** TalkBack moves by one place; null where the row cannot move that way (REQ-18.9). */
+class RowMoves(
+    val up: (() -> Unit)? = null,
+    val down: (() -> Unit)? = null,
 )
 
 /**
@@ -84,7 +98,9 @@ internal fun EntryRowItem(
     last: Boolean,
     copied: Boolean,
     actions: RowCallbacks,
+    modifier: Modifier = Modifier,
     selected: Boolean? = null,
+    drag: RowDrag? = null,
 ) {
     val c = StoredTheme.colors
     val shape =
@@ -94,24 +110,27 @@ internal fun EntryRowItem(
             bottomStart = if (last) CARD_RADIUS else 0.dp,
             bottomEnd = if (last) CARD_RADIUS else 0.dp,
         )
-    Column(
-        Modifier
-            .fillMaxWidth()
-            .clip(shape)
-            .background(c.surface)
-            .testTag(entryRowTag(row.id)),
-    ) {
-        SwipeRow(onEdit = actions.onEdit, onDelete = actions.onDelete, enabled = selected == null) {
-            RowContent(row, copied, actions, selected)
+    val lifted = drag?.lifted == true
+    KeepComposedWhile(lifted)
+    // The tree stays the same whether lifted or not, so the gesture that lifted the row keeps running.
+    Box(modifier.fillMaxWidth().testTag(entryRowTag(row.id))) {
+        Column(Modifier.fillMaxWidth().clip(shape).background(c.surface)) {
+            Box(Modifier.fillMaxWidth().height(72.dp)) { if (lifted) DropSlot() }
+            if (!last) {
+                Box(
+                    Modifier
+                        .padding(start = if (selected == null) 70.dp else 106.dp)
+                        .fillMaxWidth()
+                        .height(1.dp)
+                        .background(c.line),
+                )
+            }
         }
-        if (!last) {
-            Box(
-                Modifier
-                    .padding(start = if (selected == null) 70.dp else 106.dp)
-                    .fillMaxWidth()
-                    .height(1.dp)
-                    .background(c.line),
-            )
+        // The row that holds the gesture stays in its slot, hidden while lifted; the list draws the lifted copy.
+        Box(Modifier.fillMaxWidth().clip(shape).alpha(if (lifted) 0f else 1f)) {
+            SwipeRow(onEdit = actions.onEdit, onDelete = actions.onDelete, enabled = selected == null && !lifted) {
+                RowContent(row, copied, actions, selected, drag)
+            }
         }
     }
 }
@@ -122,6 +141,7 @@ private fun RowContent(
     copied: Boolean,
     actions: RowCallbacks,
     selected: Boolean?,
+    drag: RowDrag?,
 ) {
     val c = StoredTheme.colors
     val labels =
@@ -131,10 +151,14 @@ private fun RowContent(
             edit = stringResource(R.string.row_edit),
             delete = stringResource(R.string.row_delete),
             select = stringResource(R.string.select_row, row.title),
+            moves = stringResource(R.string.move_up) to stringResource(R.string.move_down),
         )
     val tap by rememberUpdatedState(actions.onTap)
     val longPress by rememberUpdatedState(actions.onLongPress)
+    val dragHandlers by rememberUpdatedState(drag?.handlers)
     val haptics = LocalHapticFeedback.current
+    // Not state: read only by the gesture, to map the finger to the window.
+    val coordinates = remember { arrayOfNulls<LayoutCoordinates>(1) }
     val background =
         when {
             selected == true -> c.selectedRow
@@ -146,11 +170,16 @@ private fun RowContent(
             .fillMaxWidth()
             .height(72.dp)
             .background(background)
+            .onGloballyPositioned { coordinates[0] = it }
             .pointerInput(Unit) {
                 detectRowGestures(
-                    onTap = { tap(it) },
-                    onLongPressStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
-                    onLongPress = { longPress() },
+                    RowGestureHandlers(
+                        onTap = { tap(it) },
+                        onLongPressStart = { haptics.performHapticFeedback(HapticFeedbackType.LongPress) },
+                        onLongPress = { longPress() },
+                        drag = { dragHandlers },
+                        toRoot = { point -> coordinates[0]?.takeIf { it.isAttached }?.localToRoot(point) ?: point },
+                    ),
                 )
             }.then(
                 if (selected == null) {
@@ -165,19 +194,7 @@ private fun RowContent(
         if (selected != null) SelectBox(selected)
         Avatar(row)
         RowText(row, Modifier.weight(1f))
-        when {
-            selected != null -> {
-                Unit
-            }
-
-            copied -> {
-                CopiedMark()
-            }
-
-            else -> {
-                Icon(StoredIcons.Copy, contentDescription = null, tint = c.dotEmpty, modifier = Modifier.size(20.dp))
-            }
-        }
+        RowTrailing(lifted = drag?.lifted == true, selected = selected, copied = copied)
     }
 }
 
@@ -268,6 +285,33 @@ private data class SwipeLook(
 /** If a swiped-away row is still there after this long, its delete did not happen. */
 private const val SWIPE_BACK_MILLIS = 1_000L
 
+/** End of the row: drag handle when lifted, nothing in select mode, else "Disalin" or the copy glyph. */
+@Composable
+private fun RowTrailing(
+    lifted: Boolean,
+    selected: Boolean?,
+    copied: Boolean,
+) {
+    val c = StoredTheme.colors
+    when {
+        lifted -> {
+            Icon(StoredIcons.DragHandle, contentDescription = null, tint = c.ink2, modifier = Modifier.size(22.dp))
+        }
+
+        selected != null -> {
+            Unit
+        }
+
+        copied -> {
+            CopiedMark()
+        }
+
+        else -> {
+            Icon(StoredIcons.Copy, contentDescription = null, tint = c.dotEmpty, modifier = Modifier.size(20.dp))
+        }
+    }
+}
+
 /** Avatar letter on its tint (ui-06). */
 @Composable
 internal fun Avatar(row: EntryListRow) {
@@ -330,6 +374,18 @@ private fun CopiedMark() {
             color = c.ink,
         )
     }
+}
+
+/** Says "<judul> di posisi N" to TalkBack after a move (REQ-18.9); a live region apart from the rows. */
+@Composable
+internal fun MoveAnnouncer(moved: Pair<String, Int>?) {
+    val text = moved?.let { (title, position) -> stringResource(R.string.move_announce, title, position) }.orEmpty()
+    Box(
+        Modifier.size(1.dp).semantics {
+            liveRegion = LiveRegionMode.Polite
+            contentDescription = text
+        },
+    )
 }
 
 /**

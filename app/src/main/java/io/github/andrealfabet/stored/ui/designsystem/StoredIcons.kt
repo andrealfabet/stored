@@ -57,6 +57,11 @@ object StoredIcons {
     val Plus = icon("Plus", "M12 5v14M5 12h14")
     val Search = icon("Search", "M4 11a7 7 0 1 0 14 0a7 7 0 1 0-14 0", "M20 20l-3.5-3.5")
     val Close = icon("Close", "M6 6l12 12M18 6L6 18")
+    val Sort = icon("Sort", "M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4")
+    val SortAz = icon("SortAz", "M4 18l4-12 4 12M5.3 14h5.4", "M15 6h5l-5 12h5")
+    val SortZa = icon("SortZa", "M4 6h5l-5 12h5", "M13 18l4-12 4 12M14.3 14h5.4")
+    val DragHandle = icon("DragHandle", "M9 6h.01M15 6h.01M9 12h.01M15 12h.01M9 18h.01M15 18h.01")
+    val ChevronDown = icon("ChevronDown", "M6 9l6 6 6-6")
     val Edit = icon("Edit", "M4 20h4L19 9a2.8 2.8 0 0 0-4-4L4 16v4z", "M13.5 6.5l4 4")
     val Settings =
         icon(

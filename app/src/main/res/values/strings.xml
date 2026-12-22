@@ -131,6 +131,23 @@
         <item quantity="other">%1$d entri dihapus</item>
     </plurals>
     <string name="select_cancel">Batal pilih</string>
+    <string name="sort_chip">Urutan: %1$s</string>
+    <string name="sort_chip_label">Ubah urutan, saat ini %1$s</string>
+    <string name="sort_title">Urutkan daftar</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_az_note">Berdasarkan judul</string>
+    <string name="sort_za">Z–A</string>
+    <string name="sort_za_note">Berdasarkan judul, terbalik</string>
+    <string name="sort_recent">Terakhir diubah</string>
+    <string name="sort_recent_note">Entri yang baru diedit di atas</string>
+    <string name="sort_manual">Manual</string>
+    <string name="sort_manual_note">Atur sendiri: tekan lama, lalu seret</string>
+    <string name="order_changed">Urutan diubah ke Manual</string>
+    <string name="move_up">Pindah ke atas</string>
+    <string name="move_down">Pindah ke bawah</string>
+    <string name="move_announce">%1$s di posisi %2$d</string>
+    <string name="reorder_hint">Seret ke atas atau ke bawah, lalu lepas</string>
+    <string name="sort_footer">Pilihan ini diingat. Urutan manual ikut tersimpan di backup.</string>
     <plurals name="select_count">
         <item quantity="other">%1$d dipilih</item>
     </plurals>
