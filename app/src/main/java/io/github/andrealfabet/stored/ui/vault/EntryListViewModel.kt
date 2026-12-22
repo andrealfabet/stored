@@ -60,7 +60,7 @@ sealed interface PasswordRead {
 /**
  * What the list may do to entries. [copy] hands a password to the clipboard (CopyPassword) and [read] decrypts
  * one for the popup; neither leaves plaintext in the ViewModel. [softDelete], [restore] and [purge] are the
- * repository's delete steps (ADR-15).
+ * repository's delete steps (ADR-15); [applyManualOrder] writes a dragged order (ADR-13).
  */
 class EntryAccess(
     val copy: suspend (String) -> CopyResult = { CopyResult.NotCopied },
@@ -68,6 +68,7 @@ class EntryAccess(
     val softDelete: suspend (List<String>) -> Unit = {},
     val restore: suspend (List<String>) -> Unit = {},
     val purge: suspend (List<String>) -> Unit = {},
+    val applyManualOrder: suspend (List<String>) -> Unit = {},
 )
 
 /** One-off message over the list. */
@@ -135,7 +136,7 @@ class EntryListViewModel(
     val selection = Selection()
 
     /** "Urutan: <mode>" and its sheet (REQ-18.1 to REQ-18.4). */
-    val order = SortChoice(viewModelScope, prefs)
+    val order = SortChoice(viewModelScope, prefs, entries.applyManualOrder)
 
     private val revealIdFlow = MutableStateFlow<String?>(null)
 

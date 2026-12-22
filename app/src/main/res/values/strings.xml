@@ -142,6 +142,7 @@
     <string name="sort_recent_note">Entri yang baru diedit di atas</string>
     <string name="sort_manual">Manual</string>
     <string name="sort_manual_note">Atur sendiri: tekan lama, lalu seret</string>
+    <string name="reorder_hint">Seret ke atas atau ke bawah, lalu lepas</string>
     <string name="sort_footer">Pilihan ini diingat. Urutan manual ikut tersimpan di backup.</string>
     <plurals name="select_count">
         <item quantity="other">%1$d dipilih</item>

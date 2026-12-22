@@ -134,6 +134,7 @@ private fun listViewModel(
         softDelete = { repository.softDelete(it) },
         restore = { repository.restore(it) },
         purge = { repository.purge(it) },
+        applyManualOrder = { repository.applyManualOrder(it) },
     ),
     // Tap-to-copy shows in Perfetto as "stored.copy" (REQ-NF.7).
     trace = AndroidPerfTrace(),

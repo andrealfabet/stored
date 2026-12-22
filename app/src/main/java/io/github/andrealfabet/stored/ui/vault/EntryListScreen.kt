@@ -1,9 +1,12 @@
 package io.github.andrealfabet.stored.ui.vault
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.LinearOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -15,7 +18,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyItemScope
+import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -30,11 +36,15 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
@@ -45,6 +55,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -96,7 +107,7 @@ fun EntryListRoute(
         undo = undo,
         onUndo = vm.deletes::undo,
         onLongPress = vm.selection::start,
-        order = SortUi(sortMode, vm.order::choose),
+        order = SortUi(sortMode, vm.order::choose, vm.order::dropped),
         selection =
             selected?.let { ids ->
                 SelectionUi(
@@ -133,7 +144,15 @@ fun EntryListScreen(
     order: SortUi = SortUi(),
 ) {
     val rows =
-        RowsActions(copiedId, selection?.selected, onTap, reveal, RowEvents(onEdit, onDelete, onLongPress))
+        RowsActions(
+            copiedId,
+            selection?.selected,
+            onTap,
+            reveal,
+            RowEvents(onEdit, onDelete, onLongPress, order.onDropped),
+        )
+    val listState = rememberLazyListState()
+    val reorder = rememberReorderState(listState)
     BackHandler(enabled = selection != null) { selection?.onCancel?.invoke() }
     Box(Modifier.fillMaxSize()) {
         when (state) {
@@ -146,8 +165,11 @@ fun EntryListScreen(
             }
 
             is EntryListUiState.Content -> {
-                EntryList(query, notice, onAddEntry.takeIf { undo == null }, onSettings, order, selection) {
-                    EntryRows(state.rows, rows)
+                val dragging = reorder.draggingId != null
+                val add = onAddEntry.takeIf { undo == null && !dragging }
+                EntryList(query, notice, add, onSettings, order, selection) {
+                    EntryRows(state.rows, rows, listState, reorder)
+                    if (dragging) ReorderHint(Modifier.align(Alignment.BottomCenter))
                 }
             }
 
@@ -188,6 +210,7 @@ private class RowEvents(
     val onEdit: (String) -> Unit,
     val onDelete: (String) -> Unit,
     val onLongPress: (String) -> Unit,
+    val onDropped: (List<String>) -> Unit,
 )
 
 /** What each row needs from the screen. [selected] holds the selected ids in select mode, else null. */
@@ -207,7 +230,7 @@ private fun EntryList(
     onSettings: () -> Unit,
     order: SortUi,
     selection: SelectionUi? = null,
-    body: @Composable () -> Unit,
+    body: @Composable BoxScope.() -> Unit,
 ) {
     var confirming by remember { mutableStateOf(false) }
     var sorting by remember { mutableStateOf(false) }
@@ -279,38 +302,95 @@ private val ListNotice.message: Int
 private fun EntryRows(
     rows: List<EntryListRow>,
     actions: RowsActions,
+    listState: LazyListState,
+    reorder: ReorderState,
 ) {
     CopyAnnouncer(rows.firstOrNull { it.id == actions.copiedId }?.title)
     RevealFor(rows, actions.reveal)
-    LazyColumn(
-        Modifier.fillMaxSize().testTag(ENTRY_LIST_TAG),
-        // Room under the last row for the Tambah button.
-        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
-    ) {
-        itemsIndexed(rows, key = { _, row -> row.id }) { index, row ->
-            EntryRowItem(
-                row,
-                first = index == 0,
-                last = index == rows.lastIndex,
-                copied = row.id == actions.copiedId,
-                actions =
-                    RowCallbacks(
-                        onTap = { actions.onTap(row.id, it) },
-                        onReveal = { actions.reveal.onOpen(row.id) },
-                        onEdit = { actions.events.onEdit(row.id) },
-                        onDelete = { actions.events.onDelete(row.id) },
-                        onLongPress = { actions.events.onLongPress(row.id) },
-                    ),
-                selected = actions.selected?.let { row.id in it },
-            )
+    LaunchedEffect(rows) { reorder.settled(rows.map { it.id }) }
+    val byId = rows.associateBy { it.id }
+    val shown = reorder.order?.mapNotNull { byId[it] }?.takeIf { it.size == rows.size } ?: rows
+    Box(Modifier.fillMaxSize()) {
+        LazyColumn(
+            Modifier
+                .fillMaxSize()
+                .testTag(ENTRY_LIST_TAG)
+                .pointerInput(reorder) {
+                    // Observe only, before the rows: the drag reads the finger here (ADR-13).
+                    awaitPointerEventScope {
+                        while (true) {
+                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                            event.changes.firstOrNull()?.let { reorder.pointerAt(it.position.y) }
+                        }
+                    }
+                },
+            state = listState,
+            // Room under the last row for the Tambah button.
+            contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 4.dp, bottom = 104.dp),
+        ) {
+            itemsIndexed(shown, key = { _, row -> row.id }) { index, row ->
+                ListItem(row, index == 0, index == shown.lastIndex, actions, reorder) { shown.map { it.id } }
+            }
+        }
+        // The lifted row is drawn over the list at the finger, apart from its slot (ui-16, ADR-13).
+        val liftedRow = reorder.draggingId?.let(byId::get)
+        if (liftedRow != null) {
+            LiftedRow(liftedRow, top = { reorder.liftedTop }, Modifier.padding(horizontal = 16.dp))
         }
     }
+}
+
+private val SLIDE = tween<IntOffset>(durationMillis = 150, easing = LinearOutSlowInEasing)
+
+/** One row of the list, with its drag hooks; [ids] gives the order on screen when a drag starts. */
+@Composable
+private fun LazyItemScope.ListItem(
+    row: EntryListRow,
+    first: Boolean,
+    last: Boolean,
+    actions: RowsActions,
+    reorder: ReorderState,
+    ids: () -> List<String>,
+) {
+    EntryRowItem(
+        row,
+        first = first,
+        last = last,
+        copied = row.id == actions.copiedId,
+        actions =
+            RowCallbacks(
+                onTap = { actions.onTap(row.id, it) },
+                onReveal = { actions.reveal.onOpen(row.id) },
+                onEdit = { actions.events.onEdit(row.id) },
+                onDelete = { actions.events.onDelete(row.id) },
+                onLongPress = { actions.events.onLongPress(row.id) },
+            ),
+        selected = actions.selected?.let { row.id in it },
+        drag =
+            RowDrag(
+                // No drag in select mode (REQ-16.8).
+                handlers =
+                    if (actions.selected == null) {
+                        RowDragHandlers(
+                            onStart = { reorder.start(row.id, ids()) },
+                            onEnd = { reorder.end()?.let(actions.events.onDropped) },
+                        )
+                    } else {
+                        null
+                    },
+                lifted = reorder.draggingId == row.id,
+            ),
+        // Rows, and the lifted row's empty slot, slide to make room: short and quick, so they keep up with the finger.
+        modifier = Modifier.animateItem(fadeInSpec = null, fadeOutSpec = null, placementSpec = SLIDE),
+    )
 }
 
 /** The saved list order and how to change it (REQ-18.1 to REQ-18.4). */
 class SortUi(
     val mode: SortMode = SortMode.DEFAULT,
     val onChoose: (SortMode) -> Unit = {},
+    /** A drag ended with the rows in this order (REQ-18.6). */
+    val onDropped: (List<String>) -> Unit = {},
 )
 
 /** What the "Lihat password" popup needs from the list (REQ-15). [openId] is the entry it is open for. */

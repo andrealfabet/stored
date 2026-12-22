@@ -16,10 +16,22 @@ import kotlinx.coroutines.launch
 class SortChoice(
     private val scope: CoroutineScope,
     private val prefs: ListPrefs,
+    private val applyManualOrder: suspend (List<String>) -> Unit = {},
 ) {
     val mode: StateFlow<SortMode> = prefs.sortMode.stateIn(scope, SharingStarted.Eagerly, SortMode.DEFAULT)
 
     fun choose(mode: SortMode) {
         scope.launch { prefs.setSortMode(mode) }
+    }
+
+    /**
+     * A drag ended with the rows in [ids] (REQ-18.6): one transaction renumbers `sort_index`, with no new
+     * version (REQ-18.10); then the list shows the Manual order.
+     */
+    fun dropped(ids: List<String>) {
+        scope.launch {
+            applyManualOrder(ids)
+            if (mode.value != SortMode.MANUAL) prefs.setSortMode(SortMode.MANUAL)
+        }
     }
 }
