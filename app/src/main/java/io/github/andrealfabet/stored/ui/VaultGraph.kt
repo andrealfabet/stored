@@ -8,6 +8,7 @@ import androidx.lifecycle.SavedStateHandle
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.navigation.NavController
+import androidx.navigation.NavGraphBuilder
 import androidx.navigation.NavType
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -17,6 +18,8 @@ import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.domain.CopyPassword
+import io.github.andrealfabet.stored.domain.ReadHistory
+import io.github.andrealfabet.stored.domain.RestoreVersion
 import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
@@ -24,6 +27,8 @@ import io.github.andrealfabet.stored.security.SessionManager
 import io.github.andrealfabet.stored.ui.editor.EditorExit
 import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
+import io.github.andrealfabet.stored.ui.history.HistoryScreen
+import io.github.andrealfabet.stored.ui.history.HistoryViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
 import io.github.andrealfabet.stored.ui.vault.EntryAccess
@@ -40,8 +45,11 @@ private object VaultRoutes {
     const val EDITOR_NEW = "editor/new"
     const val ENTRY_ID = "entryId"
     const val EDITOR_EDIT = "editor/{$ENTRY_ID}"
+    const val HISTORY = "history/{$ENTRY_ID}"
 
     fun edit(entryId: String) = "editor/$entryId"
+
+    fun history(entryId: String) = "history/$entryId"
 }
 
 /**
@@ -85,15 +93,7 @@ fun VaultNavHost(services: VaultServices) {
             val vm = viewModel { EntryEditorViewModel(entryId = null, versions = entries::value, clipboard) }
             EntryEditorScreen(vm, onExit = { nav.leaveEditor(VaultRoutes.EDITOR_NEW, it) })
         }
-        composable(
-            VaultRoutes.EDITOR_EDIT,
-            arguments = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType }),
-        ) { entry ->
-            val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
-            val delete: suspend (String) -> Unit = { entries.value.softDelete(listOf(it)) }
-            val vm = viewModel { EntryEditorViewModel(id, entries::value, clipboard, delete) }
-            EntryEditorScreen(vm, onExit = { nav.leaveEditor(VaultRoutes.EDITOR_EDIT, it) })
-        }
+        editAndHistory(nav, entries, clipboard)
         composable(VaultRoutes.SETTINGS) {
             SecuritySettingsRoute(
                 session,
@@ -109,6 +109,52 @@ fun VaultNavHost(services: VaultServices) {
     }
 }
 
+/**
+ * "Edit entri" and its "Riwayat versi" on top (ADR-22). After a restore the history leaves [HISTORY_RESTORED_KEY]
+ * on the form's back stack entry, and the form loads the current version again (REQ-22.4).
+ */
+private fun NavGraphBuilder.editAndHistory(
+    nav: NavController,
+    entries: Lazy<EntryRepository>,
+    clipboard: SecretClipboard,
+) {
+    val idArgument = listOf(navArgument(VaultRoutes.ENTRY_ID) { type = NavType.StringType })
+    composable(VaultRoutes.EDITOR_EDIT, arguments = idArgument) { entry ->
+        val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
+        val delete: suspend (String) -> Unit = { entries.value.softDelete(listOf(it)) }
+        val vm = viewModel { EntryEditorViewModel(id, entries::value, clipboard, delete) }
+        val restored by entry.savedStateHandle
+            .getStateFlow(HISTORY_RESTORED_KEY, false)
+            .collectAsStateWithLifecycle()
+        LaunchedEffect(restored) {
+            if (!restored) return@LaunchedEffect
+            entry.savedStateHandle[HISTORY_RESTORED_KEY] = false
+            vm.reload()
+        }
+        EntryEditorScreen(
+            vm,
+            onExit = { nav.leaveEditor(VaultRoutes.EDITOR_EDIT, it) },
+            onOpenHistory = { nav.navigate(VaultRoutes.history(it)) },
+        )
+    }
+    composable(VaultRoutes.HISTORY, arguments = idArgument) { entry ->
+        val id = checkNotNull(entry.arguments?.getString(VaultRoutes.ENTRY_ID))
+        val vm = viewModel { historyViewModel(entries.value, id) }
+        HistoryScreen(
+            vm,
+            onBack = {
+                if (vm.restoredAny) nav.previousBackStackEntry?.savedStateHandle?.set(HISTORY_RESTORED_KEY, true)
+                nav.popBackStack()
+            },
+            // The entry was deleted meanwhile (REQ-22.5).
+            onGone = { nav.popBackStack(VaultRoutes.LIST, inclusive = false) },
+        )
+    }
+}
+
+/** Key under which the form's back stack entry learns that a version was restored in the history (ADR-22). */
+const val HISTORY_RESTORED_KEY = "history_restored"
+
 /** An entry deleted in the form comes back here as an id; the list offers Urungkan for it (task 20.4, REQ-16.2). */
 @Composable
 private fun DeletedFromEditor(
@@ -122,6 +168,16 @@ private fun DeletedFromEditor(
         vm.deletes.deletedElsewhere(id)
     }
 }
+
+private fun historyViewModel(
+    repository: EntryRepository,
+    entryId: String,
+) = HistoryViewModel(
+    ReadHistory(repository)(entryId),
+    restore = { RestoreVersion(repository)(entryId, it) },
+    // Opening the history shows in Perfetto as "stored.history" (REQ-NF.10).
+    trace = AndroidPerfTrace(),
+)
 
 private fun listViewModel(
     repository: EntryRepository,

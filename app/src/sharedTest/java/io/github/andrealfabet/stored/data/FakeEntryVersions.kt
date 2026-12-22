@@ -68,6 +68,12 @@ class FakeEntryVersions : EntryVersions {
         return no
     }
 
+    /** Drops an entry with all its versions, as a delete does to what [observeVersions] sees. */
+    fun delete(entryId: String) {
+        versions.remove(entryId)
+        changed.value++
+    }
+
     override suspend fun currentInfo(entryId: String): CurrentVersionInfo? =
         versions[entryId]?.last()?.let { CurrentVersionInfo(entryId, it.fields, it.versionNo, it.at) }
 
