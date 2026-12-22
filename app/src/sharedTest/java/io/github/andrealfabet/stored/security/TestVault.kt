@@ -8,6 +8,7 @@ import io.github.andrealfabet.stored.data.InMemoryListPrefs
 import io.github.andrealfabet.stored.data.InMemorySecurityPrefs
 import io.github.andrealfabet.stored.data.KeyBlobStore
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.data.backup.SnapshotStore
 import kotlinx.coroutines.Dispatchers
 import java.io.File
 
@@ -21,7 +22,8 @@ class TestVault(
     val clock = FakeMonotonicClock()
     val blobs = KeyBlobStore(blobDirectory)
     val listPrefs = InMemoryListPrefs()
-    val storage = VaultStorage(blobs, database, keystore, prefs, listPrefs)
+    val snapshots = SnapshotStore(blobDirectory)
+    val storage = VaultStorage(blobs, database, keystore, prefs, listPrefs, snapshots)
     val session =
         SessionManager(
             KeyHierarchy(keystore, calibrate = { Argon2Params(memoryKiB = 256, iterations = 1) }),

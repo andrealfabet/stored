@@ -18,6 +18,7 @@ import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.RoomVaultDatabaseFile
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.data.VaultStorage
+import io.github.andrealfabet.stored.data.backup.SnapshotStore
 import io.github.andrealfabet.stored.security.AndroidBiometricGate
 import io.github.andrealfabet.stored.security.AndroidMonotonicClock
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
@@ -85,6 +86,7 @@ object VaultModule {
         keystore,
         prefs,
         listPrefs,
+        SnapshotStore.forContext(context),
     )
 
     @Provides
