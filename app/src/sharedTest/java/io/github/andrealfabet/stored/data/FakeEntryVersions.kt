@@ -22,7 +22,7 @@ class FakeEntryVersions : EntryVersions {
         val versionNo: Int,
         val at: Long,
         val changeNote: String? = null,
-        val id: String = "v-${'$'}{nextVersionId++}",
+        val id: String = "v-${nextVersionId++}",
     )
 
     val versions = mutableMapOf<String, MutableList<Version>>()
