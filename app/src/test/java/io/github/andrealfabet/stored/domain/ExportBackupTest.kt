@@ -10,6 +10,7 @@ import io.github.andrealfabet.stored.data.backup.BackupHeader
 import io.github.andrealfabet.stored.data.backup.FakeDocumentAccess
 import io.github.andrealfabet.stored.data.backup.HeaderRead
 import io.github.andrealfabet.stored.data.backup.PayloadCodec
+import io.github.andrealfabet.stored.security.RecordingPerfTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.runTest
@@ -66,6 +67,28 @@ class ExportBackupTest {
         assertNull(docs.documents[uri])
         assertTrue("temporary file gone", tempDir.list().orEmpty().isEmpty())
     }
+
+    @Test
+    fun exportIsOneSectionWithItsArgon2idWorkInSectionsOfTheirOwn() =
+        runTest {
+            seed()
+            val trace = RecordingPerfTrace()
+            val traced =
+                ExportSettings(settings.params, settings.sortMode, settings.appVersion, settings.now, trace)
+            ExportBackup(watched, docs, tempDir, traced, container, Dispatchers.Unconfined)(uri, password())
+            // Task 30.4 (REQ-NF.12): the time outside Argon2id is the outer section minus the two inner ones.
+            assertEquals(
+                listOf(
+                    "begin ${BackupTraces.EXPORT}",
+                    "begin ${BackupTraces.EXPORT_CALIBRATE}",
+                    "end ${BackupTraces.EXPORT_CALIBRATE}",
+                    "begin ${BackupTraces.EXPORT_ARGON2}",
+                    "end ${BackupTraces.EXPORT_ARGON2}",
+                    "end ${BackupTraces.EXPORT}",
+                ),
+                trace.events,
+            )
+        }
 
     @Test
     fun savedFileOpensWithThePasswordAndHoldsTheVault() =

@@ -85,6 +85,12 @@ class ManualOrderAccess(
 enum class ListNotice {
     /** "Password tidak bisa dibaca" (REQ-14.4). */
     ReadFailed,
+
+    /** "Vault dipulihkan dari backup" (REQ-29.6). */
+    VaultRestored,
+
+    /** "Import dibatalkan" (REQ-30.3). */
+    ImportUndone,
 }
 
 /**
@@ -266,17 +272,29 @@ class EntryListViewModel(
             }
     }
 
-    /** Confirmed "Hapus N entri": one soft delete for all, then Urungkan for all of them (REQ-17.5). */
-    fun deleteSelected() {
-        val ids = selection.state.value ?: return
+    /**
+     * The whole vault was replaced by an import (REQ-29.6, REQ-29.8, ADR-31). The rows of every Urungkan offer and of
+     * select mode are gone, so those are dropped without touching the database, and the list says [notice].
+     */
+    fun vaultReplaced(notice: ListNotice) {
+        deletes.drop()
+        order.dismissUndo()
         selection.clear()
-        deletes.delete(ids.toList())
+        revealIdFlow.value = null
+        show(notice)
     }
 
     override fun onCleared() {
         query.clearText()
         titles.clear()
     }
+}
+
+/** Confirmed "Hapus N entri": one soft delete for all, then Urungkan for all of them (REQ-17.5). */
+fun EntryListViewModel.deleteSelected() {
+    val ids = selection.state.value ?: return
+    selection.clear()
+    deletes.delete(ids.toList())
 }
 
 private fun listState(

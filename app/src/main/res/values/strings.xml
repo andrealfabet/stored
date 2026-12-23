@@ -220,4 +220,34 @@
     <string name="backup_failed">Backup gagal dibuat. Coba lagi.</string>
     <string name="backup_unreadable">Backup gagal: ada data yang tidak bisa dibaca.</string>
     <string name="backup_same_as_pin">Password backup harus berbeda dari PIN.</string>
+    <string name="import_change">Ganti</string>
+    <string name="import_note">Isi file baru dibaca setelah password benar. Belum ada yang berubah di vault Anda.</string>
+    <string name="import_open">Buka file</string>
+    <string name="import_opening">Membuka file…</string>
+    <string name="import_wrong_password">Password salah atau file rusak.</string>
+    <string name="import_corrupt">File backup rusak dan tidak bisa diimport.</string>
+    <string name="import_not_stored">File ini bukan backup Stored.</string>
+    <string name="import_unsupported">Versi file backup ini tidak didukung.</string>
+    <string name="import_unsafe">File backup tidak bisa dibuka.</string>
+    <string name="import_opened">File berhasil dibuka</string>
+    <string name="import_created">Backup dibuat</string>
+    <string name="import_entries">Entri</string>
+    <string name="import_versions">Versi di riwayat</string>
+    <plurals name="import_replace_warning">
+        <item quantity="one">Vault saat ini (%d entri) akan diganti seluruhnya dengan isi backup ini.</item>
+        <item quantity="other">Vault saat ini (%d entri) akan diganti seluruhnya dengan isi backup ini.</item>
+    </plurals>
+    <string name="import_snapshot_note">Sebelum import, Stored menyimpan snapshot terenkripsi dari vault saat ini, jadi import bisa dibatalkan dari Pengaturan.</string>
+    <string name="import_replace">Ganti vault dengan backup</string>
+    <string name="import_snapshot_failed">Import dibatalkan: snapshot vault gagal dibuat.</string>
+    <string name="import_failed">Import gagal. Vault tidak berubah.</string>
+    <string name="vault_restored">Vault dipulihkan dari backup</string>
+    <string name="settings_undo_import">Batalkan import terakhir</string>
+    <string name="settings_undo_import_hint">Kembalikan vault ke kondisi sebelum import %1$s</string>
+    <string name="undo_import_title">Batalkan import?</string>
+    <string name="undo_import_body">Vault dikembalikan ke kondisi sebelum import %1$s. Semua perubahan sejak import itu akan hilang.</string>
+    <string name="undo_import_confirm">Kembalikan</string>
+    <string name="import_undone">Import dibatalkan</string>
+    <string name="undo_import_failed">Vault belum dikembalikan. Coba lagi.</string>
+    <string name="undo_import_unreadable">Snapshot tidak bisa dibuka.</string>
 </resources>

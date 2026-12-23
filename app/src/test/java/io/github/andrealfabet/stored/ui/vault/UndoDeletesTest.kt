@@ -31,6 +31,17 @@ class UndoDeletesTest {
         )
 
     @Test
+    fun dropAfterAnImportEndsTheOfferWithoutTouchingTheDatabase() {
+        undo.delete(listOf("a"))
+        undo.drop()
+        assertNull(undo.state.value)
+        undo.undo()
+        scope.advanceTimeBy(UNDO_MILLIS + 1)
+        // Task 30.2, REQ-29.8: neither restored nor purged; the imported vault may hold an entry with the same id.
+        assertEquals(listOf("soft [a]"), calls)
+    }
+
+    @Test
     fun deleteMarksAtOnceAndPurgesAfterFiveSeconds() {
         undo.delete(listOf("a"))
         assertEquals(listOf("soft [a]"), calls)

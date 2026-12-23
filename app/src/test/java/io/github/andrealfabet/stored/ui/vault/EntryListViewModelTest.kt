@@ -280,6 +280,27 @@ class EntryListViewModelTest {
         assertEquals("b", vm.copiedId.value)
     }
 
+    @Test
+    fun vaultReplacedDropsEveryOfferAndSaysSo() {
+        rows.value = listOf(projection("a", "GitHub"), projection("b", "Bank"))
+        val vm = newVm()
+        vm.deletes.delete(listOf("a"))
+        vm.selection.start("b")
+        vm.onReveal("b")
+
+        vm.vaultReplaced(ListNotice.VaultRestored)
+
+        // Task 30.2 (REQ-29.6, REQ-29.8): no Urungkan, no select mode, no popup, and the message for 4 seconds.
+        assertNull(vm.deletes.state.value)
+        assertNull(vm.order.undo.value)
+        assertNull(vm.selection.state.value)
+        assertNull(vm.revealId.value)
+        assertEquals(ListNotice.VaultRestored, vm.notice.value)
+        main.scheduler.advanceTimeBy(NOTICE_MILLIS + 1)
+        assertNull(vm.notice.value)
+        assertEquals(listOf(listOf("a")), softDeleted)
+    }
+
     private fun tap(
         down: Long,
         up: Long = down + 50,

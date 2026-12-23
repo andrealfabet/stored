@@ -34,6 +34,8 @@ import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
 import io.github.andrealfabet.stored.data.backup.AndroidDocumentAccess
+import io.github.andrealfabet.stored.data.backup.DocumentAccess
+import io.github.andrealfabet.stored.data.backup.SnapshotStore
 import io.github.andrealfabet.stored.domain.CopyPassword
 import io.github.andrealfabet.stored.domain.ExportBackup
 import io.github.andrealfabet.stored.domain.ExportSettings
@@ -54,6 +56,7 @@ import io.github.andrealfabet.stored.ui.history.HistoryViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.DataActions
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
+import io.github.andrealfabet.stored.ui.settings.UndoImportDialog
 import io.github.andrealfabet.stored.ui.vault.EntryAccess
 import io.github.andrealfabet.stored.ui.vault.EntryListRoute
 import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
@@ -63,7 +66,7 @@ import kotlinx.coroutines.delay
 import java.io.File
 
 /** Routes inside an open vault. The whole graph is dropped on lock (StoredRoot). */
-private object VaultRoutes {
+internal object VaultRoutes {
     const val LIST = "vault"
     const val SETTINGS = "settings"
     const val CHANGE_PIN = "settings/change-pin"
@@ -72,6 +75,7 @@ private object VaultRoutes {
     const val EDITOR_EDIT = "editor/{$ENTRY_ID}"
     const val HISTORY = "history/{$ENTRY_ID}"
     const val BACKUP = "settings/backup"
+    const val IMPORT = "settings/import"
 
     fun edit(entryId: String) = "editor/$entryId"
 
@@ -84,6 +88,17 @@ class BackupServices(
     val allowFilePicker: () -> Unit = {},
     /** One per process, so the Argon2id sample is taken once (ADR-25). */
     val kdf: BackupKdfCalibrator = BackupKdfCalibrator(),
+    /** The pre-import snapshot file (ADR-27); null means the app's own, under `noBackupFilesDir`. */
+    val snapshots: SnapshotStore? = null,
+    /** Test replacement for the system "open" picker and the documents it hands back; null in the app. */
+    val openDocument: DocumentSource? = null,
+)
+
+/** Where import gets its file from, instead of the system picker (tests). */
+class DocumentSource(
+    val documents: DocumentAccess,
+    /** Answers the picker with a URI, or null for "closed without choosing". */
+    val pick: () -> String?,
 )
 
 /**
@@ -116,6 +131,7 @@ fun VaultNavHost(services: VaultServices) {
         composable(VaultRoutes.LIST) { entry ->
             val vm = viewModel { listViewModel(entries.value, services) }
             DeletedFromEditor(entry.savedStateHandle, vm)
+            VaultReplaced(entry.savedStateHandle, vm)
             EntryListRoute(
                 vm,
                 onAddEntry = { nav.navigate(VaultRoutes.EDITOR_NEW) },
@@ -129,6 +145,7 @@ fun VaultNavHost(services: VaultServices) {
         }
         editAndHistory(nav, entries, clipboard)
         settingsAndBackup(nav, services, entries)
+        importBackup(nav, services, entries)
         composable(VaultRoutes.CHANGE_PIN) {
             ChangePinRoute(session, onBack = { nav.popBackStack() }, onFinished = { nav.popBackStack() })
         }
@@ -185,6 +202,7 @@ private fun NavGraphBuilder.settingsAndBackup(
     entries: Lazy<EntryRepository>,
 ) {
     composable(VaultRoutes.SETTINGS) { entry ->
+        val undo = undoImportModel(nav, services, entries)
         val saved by entry.savedStateHandle.getStateFlow(BACKUP_SAVED_KEY, false).collectAsStateWithLifecycle()
         LaunchedEffect(saved) {
             if (!saved) return@LaunchedEffect
@@ -198,13 +216,22 @@ private fun NavGraphBuilder.settingsAndBackup(
                 services.prefs,
                 onBack = { nav.popBackStack() },
                 onChangePin = { nav.navigate(VaultRoutes.CHANGE_PIN) },
-                data = DataActions(onBackup = { nav.navigate(VaultRoutes.BACKUP) }),
+                data =
+                    DataActions(
+                        onBackup = { nav.navigate(VaultRoutes.BACKUP) },
+                        onImport = { nav.navigate(VaultRoutes.IMPORT) },
+                        undoImport = undo.action,
+                    ),
             )
-            if (saved) {
+            val message = if (saved) R.string.backup_saved else undo.failure
+            if (message != null) {
                 StoredSnackbar(
-                    stringResource(R.string.backup_saved),
+                    stringResource(message),
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 24.dp),
                 )
+            }
+            undo.since?.let { since ->
+                if (undo.confirming) UndoImportDialog(since, undo::onConfirm, undo::onDismiss)
             }
         }
     }
@@ -244,10 +271,12 @@ private fun exportBackup(
         params = services.backup.kdf::calibrate,
         sortMode = services.listPrefs::currentSortMode,
         appVersion = appVersion(context),
+        // Shows in Perfetto as "stored.backup.export" (REQ-NF.12).
+        trace = AndroidPerfTrace(),
     ),
 )
 
-private fun appVersion(context: Context): String {
+internal fun appVersion(context: Context): String {
     val pm = context.packageManager
     val info =
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {

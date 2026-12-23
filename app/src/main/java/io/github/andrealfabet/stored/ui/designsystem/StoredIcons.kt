@@ -79,6 +79,12 @@ object StoredIcons {
     /** Arrow into a tray: "Import backup" (ui-11). */
     val Download = icon("Download", "M12 3v12M7 10l5 5 5-5", "M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4")
 
+    /** Arrow turning back: "Batalkan import terakhir" (REQ-30.1). */
+    val Undo = icon("Undo", "M9 14L4 9l5-5", "M4 9h10.5a5.5 5.5 0 0 1 0 11H11")
+
+    /** A sheet with a folded corner: the chosen backup file (ui-13). */
+    val File = icon("File", "M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z", "M14 3v5h5")
+
     private fun icon(
         name: String,
         vararg paths: String,

@@ -61,6 +61,15 @@ class UndoDeletes(
         }
     }
 
+    /**
+     * The vault was replaced (REQ-29.8): the offer ends with nothing restored or purged. The import already removed
+     * the marked entries, and a purge of the same ids could only touch entries the import brought in.
+     */
+    fun drop() {
+        timer?.cancel()
+        current.value = null
+    }
+
     private fun offerUndo(
         ids: List<String>,
         softDeleteFirst: Boolean,

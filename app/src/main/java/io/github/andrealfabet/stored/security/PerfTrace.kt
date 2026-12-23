@@ -39,6 +39,19 @@ class AndroidPerfTrace : PerfTrace {
     ) = Trace.endAsyncSection(name, cookie)
 }
 
+/** Runs [block], which does not suspend, inside the async section [name]. */
+inline fun <T> PerfTrace.traced(
+    name: String,
+    block: () -> T,
+): T {
+    val cookie = begin(name)
+    try {
+        return block()
+    } finally {
+        end(name, cookie)
+    }
+}
+
 /** Runs [block] inside the async section [name]. */
 internal suspend inline fun <T> PerfTrace.section(
     name: String,

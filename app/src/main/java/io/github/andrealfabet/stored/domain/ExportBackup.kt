@@ -7,6 +7,8 @@ import io.github.andrealfabet.stored.data.backup.BackupContainer
 import io.github.andrealfabet.stored.data.backup.BackupPayload
 import io.github.andrealfabet.stored.data.backup.DocumentAccess
 import io.github.andrealfabet.stored.data.backup.PayloadCodec
+import io.github.andrealfabet.stored.security.PerfTrace
+import io.github.andrealfabet.stored.security.traced
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -36,6 +38,8 @@ class ExportSettings(
     val sortMode: suspend () -> SortMode,
     val appVersion: String,
     val now: () -> Long = System::currentTimeMillis,
+    /** Sections of [BackupTraces] (REQ-NF.12). */
+    val trace: PerfTrace = PerfTrace.None,
 )
 
 /**
@@ -62,6 +66,7 @@ class ExportBackup(
         password: CharArray,
     ): ExportResult {
         var saved = false
+        val cookie = settings.trace.begin(BackupTraces.EXPORT)
         try {
             val result = attempt { withContext(io) { export(uri, password) } }
             saved = result == ExportResult.Saved
@@ -69,6 +74,7 @@ class ExportBackup(
         } finally {
             password.fill('\u0000')
             if (!saved) withContext(NonCancellable + io) { documents.delete(uri) }
+            settings.trace.end(BackupTraces.EXPORT, cookie)
         }
     }
 
@@ -89,8 +95,9 @@ class ExportBackup(
         val temp = File(tempDir, "backup-${System.nanoTime()}.tmp")
         var key: ByteArray? = null
         return try {
-            val header = container.newHeader(settings.params())
-            key = container.passwordKey(password, header)
+            val trace = settings.trace
+            val header = container.newHeader(trace.traced(BackupTraces.EXPORT_CALIBRATE) { settings.params() })
+            key = trace.traced(BackupTraces.EXPORT_ARGON2) { container.passwordKey(password, header) }
             val sealed = container.seal(plain, header, key)
             currentCoroutineContext().ensureActive()
             writeAndVerifyTemp(temp, sealed, plain, key)
