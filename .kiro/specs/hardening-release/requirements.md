@@ -1,7 +1,7 @@
 # Requirements: hardening-release (spec 5 dari 5)
 
-Status: **requirements disetujui** (review 23 Des 2026); design dan tasks belum ditulis
-Tiket: STR-32 · Branch: `feature/STR-32-spec-hardening-release`
+Status: **disetujui** (review 23 Des 2026)
+Tiket: STR-32 · Branch: `feature/STR-32-spec-hardening-release` (requirements), `feature/STR-32-spec-hardening-release-design` (design, tasks)
 Sumber kebenaran: `.kiro/steering/` (product.md, tech.md, security.md, git-workflow.md)
 Spec sebelumnya: [vault-foundation](../vault-foundation/requirements.md) (REQ-1 sampai REQ-10),
 [vault-entries](../vault-entries/requirements.md) (REQ-11 sampai REQ-21),
