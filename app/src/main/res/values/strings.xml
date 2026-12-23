@@ -242,4 +242,12 @@
     <string name="import_snapshot_failed">Import dibatalkan: snapshot vault gagal dibuat.</string>
     <string name="import_failed">Import gagal. Vault tidak berubah.</string>
     <string name="vault_restored">Vault dipulihkan dari backup</string>
+    <string name="settings_undo_import">Batalkan import terakhir</string>
+    <string name="settings_undo_import_hint">Kembalikan vault ke kondisi sebelum import %1$s</string>
+    <string name="undo_import_title">Batalkan import?</string>
+    <string name="undo_import_body">Vault dikembalikan ke kondisi sebelum import %1$s. Semua perubahan sejak import itu akan hilang.</string>
+    <string name="undo_import_confirm">Kembalikan</string>
+    <string name="import_undone">Import dibatalkan</string>
+    <string name="undo_import_failed">Vault belum dikembalikan. Coba lagi.</string>
+    <string name="undo_import_unreadable">Snapshot tidak bisa dibuka.</string>
 </resources>

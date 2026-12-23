@@ -299,6 +299,7 @@ private val ListNotice.message: Int
         when (this) {
             ListNotice.ReadFailed -> R.string.copy_read_failed
             ListNotice.VaultRestored -> R.string.vault_restored
+            ListNotice.ImportUndone -> R.string.import_undone
         }
 
 @Composable

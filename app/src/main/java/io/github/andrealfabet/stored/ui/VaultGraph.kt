@@ -56,6 +56,7 @@ import io.github.andrealfabet.stored.ui.history.HistoryViewModel
 import io.github.andrealfabet.stored.ui.settings.ChangePinRoute
 import io.github.andrealfabet.stored.ui.settings.DataActions
 import io.github.andrealfabet.stored.ui.settings.SecuritySettingsRoute
+import io.github.andrealfabet.stored.ui.settings.UndoImportDialog
 import io.github.andrealfabet.stored.ui.vault.EntryAccess
 import io.github.andrealfabet.stored.ui.vault.EntryListRoute
 import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
@@ -201,6 +202,7 @@ private fun NavGraphBuilder.settingsAndBackup(
     entries: Lazy<EntryRepository>,
 ) {
     composable(VaultRoutes.SETTINGS) { entry ->
+        val undo = undoImportModel(nav, services, entries)
         val saved by entry.savedStateHandle.getStateFlow(BACKUP_SAVED_KEY, false).collectAsStateWithLifecycle()
         LaunchedEffect(saved) {
             if (!saved) return@LaunchedEffect
@@ -218,13 +220,18 @@ private fun NavGraphBuilder.settingsAndBackup(
                     DataActions(
                         onBackup = { nav.navigate(VaultRoutes.BACKUP) },
                         onImport = { nav.navigate(VaultRoutes.IMPORT) },
+                        undoImport = undo.action,
                     ),
             )
-            if (saved) {
+            val message = if (saved) R.string.backup_saved else undo.failure
+            if (message != null) {
                 StoredSnackbar(
-                    stringResource(R.string.backup_saved),
+                    stringResource(message),
                     Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 24.dp),
                 )
+            }
+            undo.since?.let { since ->
+                if (undo.confirming) UndoImportDialog(since, undo::onConfirm, undo::onDismiss)
             }
         }
     }

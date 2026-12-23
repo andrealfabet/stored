@@ -29,6 +29,10 @@ import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.editor.formatChangedAt
+
+/** Test tag of the "Batalkan import terakhir" row. */
+const val UNDO_IMPORT_ROW_TAG = "settings_undo_import"
 
 /** Section title in small capitals, read by TalkBack as a heading. */
 @Composable
@@ -41,7 +45,7 @@ internal fun SectionHeading(text: String) {
     )
 }
 
-/** ui-11 "Data": Backup vault and Import backup. */
+/** ui-11 "Data": Backup vault, Import backup, and "Batalkan import terakhir" while a snapshot exists. */
 @Composable
 internal fun DataCard(actions: DataActions) {
     SettingsCard {
@@ -60,6 +64,16 @@ internal fun DataCard(actions: DataActions) {
             onClick = actions.onImport,
             tag = "settings_import",
         ) { if (actions.onImport != null) Chevron() }
+        actions.undoImport?.let { undo ->
+            RowDivider()
+            SettingsRow(
+                icon = StoredIcons.Undo,
+                title = stringResource(R.string.settings_undo_import),
+                subtitle = stringResource(R.string.settings_undo_import_hint, formatChangedAt(undo.since)),
+                onClick = undo.onClick,
+                tag = UNDO_IMPORT_ROW_TAG,
+            ) { if (undo.onClick != null) Chevron() }
+        }
     }
 }
 

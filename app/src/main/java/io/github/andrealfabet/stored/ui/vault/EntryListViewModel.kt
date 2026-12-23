@@ -88,6 +88,9 @@ enum class ListNotice {
 
     /** "Vault dipulihkan dari backup" (REQ-29.6). */
     VaultRestored,
+
+    /** "Import dibatalkan" (REQ-30.3). */
+    ImportUndone,
 }
 
 /**

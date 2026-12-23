@@ -20,9 +20,11 @@ import io.github.andrealfabet.stored.domain.ImportBackup
 import io.github.andrealfabet.stored.domain.OpenBackup
 import io.github.andrealfabet.stored.domain.Snapshots
 import io.github.andrealfabet.stored.domain.SortPreference
+import io.github.andrealfabet.stored.domain.UndoImport
 import io.github.andrealfabet.stored.ui.backup.ImportScreen
 import io.github.andrealfabet.stored.ui.backup.ImportSteps
 import io.github.andrealfabet.stored.ui.backup.ImportViewModel
+import io.github.andrealfabet.stored.ui.settings.UndoImportViewModel
 import io.github.andrealfabet.stored.ui.vault.EntryListViewModel
 import io.github.andrealfabet.stored.ui.vault.ListNotice
 import kotlinx.coroutines.Dispatchers
@@ -85,6 +87,33 @@ private fun importSteps(
         apply = import::apply,
         currentEntries = { repository.observeLiveCount().first() },
     )
+}
+
+/**
+ * "Batalkan import terakhir" of Settings (REQ-30). When it succeeded, the list is shown again with "Import dibatalkan"
+ * under [VAULT_REPLACED_KEY], as after an import (ADR-31).
+ */
+@Composable
+internal fun undoImportModel(
+    nav: NavController,
+    services: VaultServices,
+    entries: Lazy<EntryRepository>,
+): UndoImportViewModel {
+    val context = LocalContext.current.applicationContext
+    val vm =
+        viewModel {
+            val store = services.backup.snapshots ?: SnapshotStore.forContext(context)
+            val snapshots = Snapshots(store, services.session::snapshotKeyCopy)
+            val order = SortPreference(services.listPrefs::currentSortMode, services.listPrefs::setSortMode)
+            val undo = UndoImport(entries.value, snapshots, order)
+            UndoImportViewModel(createdAt = { withContext(Dispatchers.IO) { store.createdAt() } }, undo = undo::invoke)
+        }
+    LaunchedEffect(vm.done) {
+        if (!vm.done) return@LaunchedEffect
+        nav.getBackStackEntry(VaultRoutes.LIST).savedStateHandle[VAULT_REPLACED_KEY] = ListNotice.ImportUndone.name
+        nav.popBackStack(VaultRoutes.LIST, inclusive = false)
+    }
+    return vm
 }
 
 /** The vault was replaced elsewhere: the list drops its Urungkan offers and select mode, and says so (ADR-31). */
