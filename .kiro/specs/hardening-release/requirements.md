@@ -86,6 +86,10 @@ Nomor REQ melanjutkan spec 4 (REQ-32 dan seterusnya, REQ-NF.15 dan seterusnya).
 | REQ-34.5 | THE SYSTEM SHALL menguji bahwa tidak ada PIN, password, kunci, judul entri, username, atau URL di log, notifikasi, toast, nama file sementara, atau `SavedStateHandle` (yang bisa ditulis ke disk saat proses dimatikan). |
 | REQ-34.6 | THE SYSTEM SHALL memeriksa ulang kalibrasi Argon2id PIN (REQ-5.5) di perangkat acuan dan satu perangkat kelas bawah atau emulator API 29, dan mencatat hasilnya; IF durasi di luar 300-500 ms, THEN dilaporkan sebagai temuan. |
 | REQ-34.7 | IF audit menemukan kelemahan, THEN THE SYSTEM SHALL mencatatnya di `docs/security-audit.md` dengan tingkat (tinggi/sedang/rendah) dan diusulkan perbaikannya ke pengguna sebelum diubah. |
+| REQ-34.8 | WHEN CI berjalan dan sebelum setiap rilis, THE SYSTEM SHALL memindai semua dependensi (runtime, transitif, plugin Gradle, dan Gradle wrapper) terhadap basis data kerentanan publik (padanan `npm audit` untuk Gradle, usulan 9) dan gagal jika ada kerentanan yang diketahui; IF kerentanan belum punya versi perbaikan atau tidak bisa dieksploitasi di Stored, THEN dicatat di daftar pengecualian tertulis dengan alasan dan tanggal tinjau ulang, bukan dilewati diam-diam. |
+| REQ-34.9 | THE SYSTEM SHALL memverifikasi integritas dependensi saat build (checksum dan tanda tangan artefak yang diunduh, serta checksum Gradle wrapper), sehingga artefak yang berubah di repositori Maven membuat build gagal. |
+| REQ-34.10 | WHEN PR dibuka, THE SYSTEM SHALL menjalankan analisis keamanan statis kode Kotlin (usulan 9) dan gagal jika ada temuan tingkat tinggi atau kritis yang belum ditangani. |
+| REQ-34.11 | THE SYSTEM SHALL memindai repo dan riwayat commit untuk rahasia yang ter-commit (token, keystore, password kunci rilis) dan gagal jika ditemukan; file lokal seperti `local.properties`, `.env*`, dan keystore tetap di-ignore. |
 
 ### REQ-35 Audit aksesibilitas
 
@@ -108,7 +112,7 @@ Nomor REQ melanjutkan spec 4 (REQ-32 dan seterusnya, REQ-NF.15 dan seterusnya).
 | REQ-36.1 | THE SYSTEM SHALL menandatangani build release dengan kunci yang dibaca dari luar repo (variabel lingkungan atau file lokal yang di-ignore); IF kunci tidak tersedia, THEN build release tetap bisa dibuat tanpa tanda tangan untuk diperiksa, tetapi tidak dianggap artefak rilis. |
 | REQ-36.2 | THE SYSTEM SHALL menurunkan `versionName` dari tag atau nama branch rilis (contoh `release/1.0` -> `1.0.0`) dan `versionCode` dari skema yang selalu naik (usulan 5). |
 | REQ-36.3 | THE SYSTEM SHALL memakai R8 full mode dengan aturan keep seminimal mungkin, menyimpan `mapping.txt` setiap rilis di luar APK, dan tidak menyertakan metadata dependensi yang tidak diperlukan. |
-| REQ-36.4 | WHEN PR dibuka ke `release/*` atau `main`, THE SYSTEM SHALL menjalankan CI lengkap (check, instrumented API 29 dan 36, pemeriksaan artefak REQ-34.2); WHEN tag `vX.Y.Z` dibuat di `main`, THE SYSTEM SHALL membangun APK release yang ditandatangani dari secret CI dan mengunggahnya ke GitHub Release sebagai draf (usulan 4). |
+| REQ-36.4 | WHEN PR dibuka ke `release/*` atau `main`, THE SYSTEM SHALL menjalankan CI lengkap (check, instrumented API 29 dan 36, pemeriksaan artefak REQ-34.2, pemindaian REQ-34.8 sampai REQ-34.11); WHEN tag `vX.Y.Z` dibuat di `main`, THE SYSTEM SHALL membangun APK release yang ditandatangani dari secret CI dan mengunggahnya ke GitHub Release sebagai draf (usulan 4). |
 | REQ-36.5 | THE SYSTEM SHALL mendokumentasikan langkah rilis di `docs/release.md`: membuat `release/x.y` dari `main`, PR feature ke release, QA, PR ke `main`, tag, dan membuat artefak; sesuai git-workflow.md. |
 | REQ-36.6 | THE SYSTEM SHALL menampilkan versi aplikasi dan lisensi pihak ketiga (Bouncy Castle, SQLCipher, AndroidX) di aplikasi, karena lisensinya mewajibkan pemberitahuan (usulan 6). |
 
@@ -138,6 +142,9 @@ Nomor REQ melanjutkan spec 4 (REQ-32 dan seterusnya, REQ-NF.15 dan seterusnya).
 Requirements disetujui pengguna pada 23 Des 2026; semua asumsi dan usulan di bawah diterima apa adanya. Saluran
 distribusi v1 adalah APK di GitHub Release, dan rilis pertama bernomor `1.0.0` (dari `release/1.0`, tag `v1.0.0`,
 `versionCode` 10000).
+
+REQ-34.8 sampai REQ-34.11 dan usulan 9 ditambahkan atas permintaan pengguna setelah review (pemindaian kerentanan
+dependensi seperti `npm audit`, dan pemeriksaan keamanan lain) dan disetujui pada 23 Des 2026.
 
 ## Usulan untuk diputuskan (diterima)
 
@@ -170,6 +177,13 @@ distribusi v1 adalah APK di GitHub Release, dan rilis pertama bernomor `1.0.0` (
    yang disetujui (misalnya warna yang sudah ditetapkan) dicatat sebagai pengecualian tertulis, bukan dimatikan diam-diam.
 8. **Perangkat kelas bawah** (REQ-34.6). Tidak ada perangkat kelas bawah sungguhan. Usulan: emulator API 29 untuk
    memeriksa batas atas durasi KDF secara kasar, dicatat sebagai perkiraan. Alternatif: pengguna menyediakan perangkat.
+
+9. **Alat pemindaian keamanan** (REQ-34.8 sampai REQ-34.11). Stored tidak memakai npm, jadi `npm audit` tidak berlaku;
+   padanannya untuk Gradle dipakai. Usulan: GitHub dependency graph + Dependabot alerts dan `dependency-review-action`
+   di setiap PR, ditambah OWASP Dependency-Check (plugin Gradle, data NVD) sebagai gerbang yang gagal di CI; Gradle
+   dependency verification (`verification-metadata.xml`) untuk REQ-34.9; CodeQL untuk Kotlin untuk REQ-34.10; GitHub
+   secret scanning + push protection, atau gitleaks di CI, untuk REQ-34.11. Semua alat hanya berjalan di CI dan tidak
+   menambah dependensi aplikasi. Versi alat dicek ke rilis stabil terbaru saat design.
 
 ## Pertanyaan terbuka
 
