@@ -168,6 +168,8 @@ fun EntryListScreen(
 
             EntryListUiState.Empty -> {
                 EmptyVaultScreen(onAddEntry, onSettings)
+                // An imported backup may hold no entries; its message still shows (REQ-29.6).
+                if (notice != null) NoticeSnackbar(notice, Modifier.align(Alignment.BottomCenter).safeDrawingPadding())
             }
 
             is EntryListUiState.Content -> {
@@ -262,12 +264,7 @@ private fun EntryList(
                     modifier = Modifier.align(Alignment.BottomEnd).padding(end = 16.dp, bottom = 24.dp),
                 )
             }
-            if (notice != null) {
-                StoredSnackbar(
-                    stringResource(notice.message),
-                    Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 96.dp),
-                )
-            }
+            if (notice != null) NoticeSnackbar(notice, Modifier.align(Alignment.BottomCenter))
         }
         if (selection != null) {
             DeleteSelectedBar(selection.selected.size, onDelete = { confirming = true })
@@ -285,10 +282,23 @@ private fun EntryList(
     }
 }
 
+/** A message without action, above where the Tambah button sits. */
+@Composable
+private fun NoticeSnackbar(
+    notice: ListNotice,
+    modifier: Modifier,
+) {
+    StoredSnackbar(
+        stringResource(notice.message),
+        modifier.fillMaxWidth().padding(16.dp, 0.dp, 16.dp, 96.dp),
+    )
+}
+
 private val ListNotice.message: Int
     get() =
         when (this) {
             ListNotice.ReadFailed -> R.string.copy_read_failed
+            ListNotice.VaultRestored -> R.string.vault_restored
         }
 
 @Composable

@@ -64,13 +64,9 @@ fun BackupScreen(
     openPicker: (suggestedName: String) -> Unit,
     beforePicker: () -> Unit = {},
 ) {
-    LaunchedEffect(vm.pickerName) {
-        val name = vm.pickerName ?: return@LaunchedEffect
-        vm.onPickerShown()
-        beforePicker()
-        openPicker(name)
-    }
-    LaunchedEffect(vm.phase) { if (vm.phase == BackupPhase.Saved) onSaved() }
+    PickerLauncher(vm, beforePicker, openPicker)
+    val current = vm.phase
+    LaunchedEffect(current) { if (current == BackupPhase.Saved) onSaved() }
     // While the backup is written, Kembali does nothing (REQ-31.4).
     BackHandler(onBack = { if (!vm.busy) onBack() })
     val c = StoredTheme.colors
@@ -81,7 +77,7 @@ fun BackupScreen(
             .safeDrawingPadding()
             .imePadding(),
     ) {
-        BackupTopBar(enabled = !vm.busy, onBack = onBack)
+        BackupTopBar(stringResource(R.string.backup_title), enabled = !vm.busy, onBack = onBack)
         Column(
             Modifier
                 .weight(1f)
@@ -124,8 +120,25 @@ fun BackupScreen(
     }
 }
 
+/** Opens the picker once the ViewModel asks for it, with the vault kept open behind it (REQ-31.2). */
 @Composable
-private fun BackupTopBar(
+private fun PickerLauncher(
+    vm: BackupViewModel,
+    beforePicker: () -> Unit,
+    openPicker: (suggestedName: String) -> Unit,
+) {
+    LaunchedEffect(vm.pickerName) {
+        val name = vm.pickerName ?: return@LaunchedEffect
+        vm.onPickerShown()
+        beforePicker()
+        openPicker(name)
+    }
+}
+
+/** Top bar of the backup and import screens: Kembali and the title. */
+@Composable
+internal fun BackupTopBar(
+    title: String,
     enabled: Boolean,
     onBack: () -> Unit,
 ) {
@@ -145,7 +158,7 @@ private fun BackupTopBar(
             tint = StoredTheme.colors.ink,
         )
         Text(
-            stringResource(R.string.backup_title),
+            title,
             style = StoredTheme.typography.title,
             color = StoredTheme.colors.ink,
             modifier = Modifier.semantics { heading() },

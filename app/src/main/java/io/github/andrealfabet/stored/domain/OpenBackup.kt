@@ -99,16 +99,24 @@ class OpenBackup(
             }
         }
 
-    /** Opens the document with [password], which is wiped. */
+    /**
+     * Opens the document with [password], which is wiped. If the caller is cancelled (the vault locked) after the
+     * file was decrypted, the decrypted backup is wiped here, as nobody else will ever see it (REQ-31.1).
+     */
     suspend fun open(
         uri: String,
         password: CharArray,
-    ): OpenResult =
-        try {
-            withContext(io) { openFile(uri, password) }
+    ): OpenResult {
+        var result: OpenResult? = null
+        return try {
+            withContext(io) { openFile(uri, password).also { result = it } }
+        } catch (e: CancellationException) {
+            (result as? OpenResult.Opened)?.backup?.wipe()
+            throw e
         } finally {
             password.fill('\u0000')
         }
+    }
 
     // Each failure is a result for the screen with a fixed message; no detail may be shown or logged (REQ-28.5).
     @Suppress("SwallowedException", "TooGenericExceptionCaught")

@@ -11,6 +11,7 @@ import dagger.hilt.android.AndroidEntryPoint
 import io.github.andrealfabet.stored.crypto.BackupKdfCalibrator
 import io.github.andrealfabet.stored.data.ListPrefs
 import io.github.andrealfabet.stored.data.SecurityPrefs
+import io.github.andrealfabet.stored.data.VaultStorage
 import io.github.andrealfabet.stored.security.AutoLockObserver
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.ClipboardGuard
@@ -44,6 +45,8 @@ class MainActivity : FragmentActivity() {
 
     @Inject lateinit var backupKdf: BackupKdfCalibrator
 
+    @Inject lateinit var storage: VaultStorage
+
     override fun onCreate(savedInstanceState: Bundle?) {
         window.setFlags(WindowManager.LayoutParams.FLAG_SECURE, WindowManager.LayoutParams.FLAG_SECURE)
         enableEdgeToEdge()
@@ -63,7 +66,12 @@ class MainActivity : FragmentActivity() {
                                 securityPrefs,
                                 listPrefs,
                                 clipboard,
-                                backup = BackupServices({ autoLock.allowExternalActivity() }, backupKdf),
+                                backup =
+                                    BackupServices(
+                                        { autoLock.allowExternalActivity() },
+                                        backupKdf,
+                                        storage.snapshots,
+                                    ),
                             ),
                         )
                     },
