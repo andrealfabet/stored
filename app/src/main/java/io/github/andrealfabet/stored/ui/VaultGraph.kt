@@ -271,6 +271,8 @@ private fun exportBackup(
         params = services.backup.kdf::calibrate,
         sortMode = services.listPrefs::currentSortMode,
         appVersion = appVersion(context),
+        // Shows in Perfetto as "stored.backup.export" (REQ-NF.12).
+        trace = AndroidPerfTrace(),
     ),
 )
 

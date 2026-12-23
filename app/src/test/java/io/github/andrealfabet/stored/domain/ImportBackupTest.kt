@@ -14,6 +14,7 @@ import io.github.andrealfabet.stored.data.backup.FakeDocumentAccess
 import io.github.andrealfabet.stored.data.backup.HeaderRead
 import io.github.andrealfabet.stored.data.backup.PayloadCodec
 import io.github.andrealfabet.stored.data.backup.SnapshotStore
+import io.github.andrealfabet.stored.security.RecordingPerfTrace
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.test.runTest
 import org.junit.Assert.assertArrayEquals
@@ -101,6 +102,25 @@ class ImportBackupTest {
     private suspend fun opened(): OpenedBackup = (open.open(URI, PASSWORD.toCharArray()) as OpenResult.Opened).backup
 
     private fun titles() = store.versions.values.map { it.last().fields.title }
+
+    @Test
+    fun openIsOneSectionWithItsArgon2idInASectionOfItsOwn() =
+        runTest {
+            putBackup()
+            val trace = RecordingPerfTrace()
+            val traced = OpenBackup(docs, container, Dispatchers.Unconfined, trace)
+            (traced.open(URI, PASSWORD.toCharArray()) as OpenResult.Opened).backup.wipe()
+            // Task 30.4 (REQ-NF.12).
+            assertEquals(
+                listOf(
+                    "begin ${BackupTraces.OPEN}",
+                    "begin ${BackupTraces.OPEN_ARGON2}",
+                    "end ${BackupTraces.OPEN_ARGON2}",
+                    "end ${BackupTraces.OPEN}",
+                ),
+                trace.events,
+            )
+        }
 
     @Test
     fun headerChecksNameEveryKindOfFile() =

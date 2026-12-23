@@ -16,11 +16,14 @@ import androidx.navigation.compose.composable
 import io.github.andrealfabet.stored.data.EntryRepository
 import io.github.andrealfabet.stored.data.backup.AndroidDocumentAccess
 import io.github.andrealfabet.stored.data.backup.SnapshotStore
+import io.github.andrealfabet.stored.domain.BackupTraces
 import io.github.andrealfabet.stored.domain.ImportBackup
 import io.github.andrealfabet.stored.domain.OpenBackup
 import io.github.andrealfabet.stored.domain.Snapshots
 import io.github.andrealfabet.stored.domain.SortPreference
 import io.github.andrealfabet.stored.domain.UndoImport
+import io.github.andrealfabet.stored.security.AndroidPerfTrace
+import io.github.andrealfabet.stored.security.section
 import io.github.andrealfabet.stored.ui.backup.ImportScreen
 import io.github.andrealfabet.stored.ui.backup.ImportSteps
 import io.github.andrealfabet.stored.ui.backup.ImportViewModel
@@ -75,7 +78,8 @@ private fun importSteps(
     services: VaultServices,
 ): ImportSteps {
     val documents = services.backup.openDocument?.documents ?: AndroidDocumentAccess(context.contentResolver)
-    val open = OpenBackup(documents)
+    val trace = AndroidPerfTrace()
+    val open = OpenBackup(documents, trace = trace)
     val store = services.backup.snapshots ?: SnapshotStore.forContext(context)
     val snapshots = Snapshots(store, services.session::snapshotKeyCopy)
     val order = SortPreference(services.listPrefs::currentSortMode, services.listPrefs::setSortMode)
@@ -84,7 +88,7 @@ private fun importSteps(
         readHeader = open::readHeader,
         fileInfo = { withContext(Dispatchers.IO) { documents.info(it) } },
         open = open::open,
-        apply = import::apply,
+        apply = { backup -> trace.section(BackupTraces.IMPORT) { import.apply(backup) } },
         currentEntries = { repository.observeLiveCount().first() },
     )
 }

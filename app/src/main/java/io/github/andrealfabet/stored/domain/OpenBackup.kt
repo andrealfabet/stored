@@ -10,6 +10,8 @@ import io.github.andrealfabet.stored.data.backup.DocumentInfo
 import io.github.andrealfabet.stored.data.backup.HeaderRead
 import io.github.andrealfabet.stored.data.backup.InvalidPayloadException
 import io.github.andrealfabet.stored.data.backup.PayloadCodec
+import io.github.andrealfabet.stored.security.PerfTrace
+import io.github.andrealfabet.stored.security.traced
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
@@ -70,6 +72,8 @@ class OpenBackup(
     private val documents: DocumentAccess,
     private val container: BackupContainer = BackupContainer(),
     private val io: CoroutineDispatcher = Dispatchers.IO,
+    /** Sections of [BackupTraces] (REQ-NF.12). */
+    private val trace: PerfTrace = PerfTrace.None,
 ) {
     suspend fun readHeader(uri: String): HeaderCheck =
         withContext(io) {
@@ -108,6 +112,7 @@ class OpenBackup(
         password: CharArray,
     ): OpenResult {
         var result: OpenResult? = null
+        val cookie = trace.begin(BackupTraces.OPEN)
         return try {
             withContext(io) { openFile(uri, password).also { result = it } }
         } catch (e: CancellationException) {
@@ -115,6 +120,7 @@ class OpenBackup(
             throw e
         } finally {
             password.fill('\u0000')
+            trace.end(BackupTraces.OPEN, cookie)
         }
     }
 
@@ -130,7 +136,7 @@ class OpenBackup(
         var key: ByteArray? = null
         var plain: ByteArray? = null
         return try {
-            key = container.passwordKey(password, header)
+            key = trace.traced(BackupTraces.OPEN_ARGON2) { container.passwordKey(password, header) }
             plain = container.open(file, key)
             OpenResult.Opened(OpenedBackup(PayloadCodec.decode(plain)))
         } catch (e: AuthenticationFailedException) {
