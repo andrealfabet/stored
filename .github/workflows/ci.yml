@@ -28,8 +28,8 @@ jobs:
       - name: Check (ktlint, detekt, Android Lint, unit tests, merged manifest, forbidden patterns)
         # :buildSrc:check runs the unit tests of our own Gradle tasks; the root check does not include them.
         run: ./gradlew check assembleDebug :buildSrc:check --stacktrace
-      - name: Release build has no Log calls
-        run: ./gradlew verifyReleaseNoLog --stacktrace
+      - name: Release APK (manifest, backup rules, no Log calls, Baseline Profile, signature if any)
+        run: ./gradlew verifyReleaseArtifact --stacktrace
       - name: Benchmark module builds (Macrobenchmark runs on a local emulator, ADR-48)
         run: ./gradlew :benchmark:assemble --stacktrace
       - name: Upload debug APK

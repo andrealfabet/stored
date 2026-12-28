@@ -10,3 +10,6 @@
     public static int println(...);
     public static boolean isLoggable(java.lang.String, int);
 }
+
+# REQ-36.3: no -keep rule of our own is needed. Room, Hilt, kotlinx.serialization, SQLCipher and Compose bring the rules
+# they need in their artifacts. A rule added here must say which reflection or JNI access it is for.
