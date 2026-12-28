@@ -47,6 +47,7 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew check assembleDebug                 # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks
 ./gradlew verifyReleaseNoLog                  # builds release and fails if dex calls android.util.Log
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
+./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 ```
 

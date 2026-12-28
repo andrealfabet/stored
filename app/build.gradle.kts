@@ -100,6 +100,24 @@ val checkForbiddenPatterns =
 
 tasks.named("check") { dependsOn(checkForbiddenPatterns) }
 
+// REQ-33.8, spec 5 ADR-35: the sample vault the benchmarks import, written by production code on the test classpath.
+val benchmarkFixture = rootProject.file("benchmark/src/main/assets/bench-vault.stored")
+
+tasks.register<JavaExec>("writeBenchmarkFixture") {
+    group = "benchmark"
+    description = "Writes the fake vault that :benchmark imports. Run after changing BenchmarkVault, then commit the file."
+    val unitTest = tasks.named<Test>("testDebugUnitTest").get()
+    classpath = unitTest.classpath
+    javaLauncher.set(unitTest.javaLauncher)
+    mainClass.set("io.github.andrealfabet.stored.data.backup.BenchmarkVaultKt")
+    args(benchmarkFixture.path)
+}
+
+// BenchmarkFixtureTest reads the committed file, so a changed file must run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.files(benchmarkFixture).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("benchmarkFixture")
+}
+
 /**
  * REQ-8.1 to REQ-8.3: the merged manifest (including every dependency) must not request INTERNET,
  * must disable Android backup, and may export only the launcher activity.
