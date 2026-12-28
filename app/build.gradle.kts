@@ -192,6 +192,22 @@ androidComponents {
         tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
     }
 
+    // REQ-34.4: SecureWindowCoverageTest reads which functions open a window from here (spec 5 ADR-40).
+    onVariants(selector().withName("debug")) { variant ->
+        val generateSecureWindowInventory =
+            tasks.register<GenerateSecureWindowInventoryTask>("generateSecureWindowInventory") {
+                group = "verification"
+                description = "Lists the functions that open a secure window, for SecureWindowCoverageTest."
+                sources.from(fileTree("src/main/java") { include("**/*.kt") })
+            }
+        variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(
+            generateSecureWindowInventory,
+            GenerateSecureWindowInventoryTask::outputDir,
+        )
+        // An alias import or a function reference fails here, before any device is needed.
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(generateSecureWindowInventory) }
+    }
+
     // REQ-34.3: what the release APK really contains, transitive libraries included (spec 5 ADR-39).
     onVariants(selector().withName("release")) { variant ->
         val checkBannedDependencies =
