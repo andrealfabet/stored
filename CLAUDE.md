@@ -2,8 +2,9 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
-Stored is a local-only, encrypted password vault for Android (single `:app` module, Kotlin, Compose, Hilt,
-Room on SQLCipher). No account, no cloud, no `INTERNET` permission.
+Stored is a local-only, encrypted password vault for Android (Kotlin, Compose, Hilt, Room on SQLCipher). No account,
+no cloud, no `INTERNET` permission. All production code is in `:app`; `:benchmark` is a test-only module
+(Macrobenchmark and Baseline Profile generator).
 
 ## Sources of truth
 
@@ -28,7 +29,7 @@ SDD process rules:
   Each task brings its own tests. Run tests, report, then wait for approval
   before commit, push or PR. Tick the task in `tasks.md` when done.
 - Never guess library versions: check the latest stable release, record it in `gradle/libs.versions.toml` and cite
-  the source in `design.md` section 11.
+  the source in the "Versi library" section of the spec's `design.md`.
 - If steering cannot be satisfied on Android, say so and propose an alternative rather than silently deviating.
 
 ## Commands
@@ -45,13 +46,19 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew ktlintFormat                        # auto-fix formatting
 ./gradlew check assembleDebug                 # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks
 ./gradlew verifyReleaseNoLog                  # builds release and fails if dex calls android.util.Log
+./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
+./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 ```
+
+Run benchmarks and the Baseline Profile generator on the `Pixel_10` AVD, not the reference phone: its vendor freezer
+hangs the benchmark process (hardening-release ADR-48). Label those numbers as emulator results; they do not prove a
+phone performance target. Phone measurements are taken manually and recorded in `docs/perf/`.
 
 `local.properties` (not committed) sets `sdk.dir`. If `aapt2.exe` is blocked by IT policy, see README for the
 machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
-CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug` and `verifyReleaseNoLog`. Instrumented tests
-(emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
+CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug`, `verifyReleaseNoLog` and
+`:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
 
 ## Build-enforced rules
 
@@ -76,20 +83,33 @@ Packages under `app/src/main/java/io/github/andrealfabet/stored/`:
   for the PIN path (AES-GCM with Argon2id(PIN) key, then an AndroidKeyStore key) and separately for the biometric
   path (auth-bound Keystore key, used via `BiometricPrompt` + `CryptoObject`), and derives `dbKey` / `fieldKey`
   with HKDF. Keystore access is behind the `KeystoreKeys` interface so JVM tests use `FakeKeystoreKeys`.
+  `EntryCipher` seals each version's password under `fieldKey`, with entry and version IDs as AAD, so a ciphertext
+  cannot be moved to another row.
 - `data/`: `KeyBlobStore` (`keys.json` in `noBackupFilesDir/vault`, atomic writes, `setupComplete` marker written
   last), `StoredDatabase` (Room + SQLCipher opened with `dbKey`, open/close controlled by the caller),
   `SecurityPrefs` (DataStore, non-secret values only), `VaultStorage` (groups the on-disk pieces for setup/wipe).
+  `EntryRepository` is the only way into the entry tables; use cases depend on its `EntryVersions` interface.
+  Versions are immutable: an edit or a restore appends a row to `entry_versions`, never updates one.
+- `data/backup/`: the `.stored` file format. `BackupContainer` = header (used as AAD) + AES-GCM over the deflated
+  `PayloadCodec` output. Export uses an Argon2id key from the backup password; the pre-import snapshot uses the same
+  container with a key derived from VK.
 - `security/`: `SessionManager` is the only owner of VK in memory and publishes `StateFlow<SessionState>`
   (`NoVault` / `Locked` / `Unlocked`); `lock()` zero-fills key bytes and closes the DB. `AttemptLimiter`
   (persistent failure count, escalating delay on a monotonic clock, optional wipe), `AutoLockObserver`
-  (process lifecycle + screen off), `BiometricGate`.
+  (process lifecycle + screen off; keeps the vault open for a limited time behind the system file picker),
+  `BiometricGate`, `ClipboardGuard` (token-tagged clips, cleared on a timer and on lock), `PerfTrace` (Perfetto
+  sections such as `stored.copy`; names are fixed strings, never user data).
 - `di/VaultModule.kt`: the whole security object graph as Hilt singletons.
 - `ui/`: `MainActivity` (`FragmentActivity`, `FLAG_SECURE` before `setContent`) hosts `StoredRoot`, which picks
   onboarding / lock / vault from `SessionState`. Each branch is wrapped in `ScopedViewModels`, so when the state
   becomes `Locked` the vault branch, its back stack and its ViewModels are discarded: no vault data survives a lock.
   Consequence: a configuration change also restarts the branch. Feature screens go in `ui/<feature>/`;
   `ui/designsystem/` holds the custom theme (not the Material default), components and `PinKeypad`.
-- `domain/`: use cases, filled by later specs.
+  `VaultGraph.kt` / `ImportGraph.kt` hold the vault's navigation and build the repository, use cases and ViewModels
+  by hand from `VaultServices`, because the database is open only while that graph exists; they are not Hilt-injected.
+  Screens pass results back through the previous back stack entry's `savedStateHandle`.
+- `domain/`: use cases (save, copy, history, restore, export, import, undo import). Import first saves a snapshot of
+  the current vault, then replaces everything in one transaction; `UndoImport` puts that snapshot back.
 
 Secrets handling conventions: keep PINs/passwords as `CharArray`/`ByteArray` and wipe them with `fill(0)` after use;
 never put passwords in list `UiState`; decrypt the password column only when copying or showing it; no secrets or
@@ -99,9 +119,8 @@ entry titles in logs, toasts or notifications. PIN pad and destructive confirmat
 
 - `src/test`: JVM unit tests (crypto known-answer vectors, tamper rejection, limiter/session logic with fake clocks).
 - `src/androidTest`: Room + SQLCipher, migrations, Keystore, `FLAG_SECURE` on windows, Compose UI tests.
-- `src/sharedTest`: fakes and interface contracts compiled into both test source sets (`FakeKeystoreKeys`,
-  `KeystoreKeysContract`, `InMemorySecurityPrefs`, `FakeBiometricGate`, `FakeMonotonicClock`, `TestVault`).
-  Put new fakes here when both test kinds need them.
+- `src/sharedTest`: fakes and interface contracts compiled into both test source sets (e.g. `FakeKeystoreKeys`,
+  `FakeEntryVersions`, `TestVault`). Check here before writing a fake; put new ones here when both test kinds need them.
 
 ## Git workflow
 

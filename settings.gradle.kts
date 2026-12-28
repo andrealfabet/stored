@@ -16,3 +16,5 @@ dependencyResolutionManagement {
 
 rootProject.name = "Stored"
 include(":app")
+// Macrobenchmark and Baseline Profile generator; no production code (spec 5, ADR-33).
+include(":benchmark")

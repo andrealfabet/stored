@@ -10,7 +10,7 @@ waktu Argon2id, di perangkat kelas menengah.
 | --- | --- |
 | Perangkat | Infinix Note 50 (X6855), MediaTek MT6789 (kelas Helio G100), RAM 8 GB |
 | Android | 16 (API 36) |
-| Build | `benchmark`: kode release (R8, tidak debuggable), ditandatangani kunci debug, `profileable` dari shell |
+| Build | `benchmark`: kode release (R8, tidak debuggable), ditandatangani kunci debug, `profileable` dari shell (diganti `benchmarkRelease` di task 33.1) |
 | Status kompilasi | Bawaan setelah `adb install`, tanpa kompilasi ulang |
 | Vault | Vault baru, PIN 6 digit, sidik jari tidak aktif |
 | File backup | 1.000 entri × 5 versi (5.000 versi), payload 714 KB sebelum kompresi, file 142 KB; Argon2id 64 MiB, 3 iterasi, 1 jalur |

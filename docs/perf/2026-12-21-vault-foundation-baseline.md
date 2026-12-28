@@ -49,5 +49,7 @@ sebelum Macrobenchmark dan Baseline Profile buatan sendiri ada. Angka ini adalah
 ## Untuk spec 5
 
 - Pindahkan kedua pengukuran ke Macrobenchmark dengan build type `benchmark` yang sudah ada.
+  (Spec 5 task 33.1: build type `benchmark` diganti `benchmarkRelease` buatan plugin Baseline Profile, dengan isi
+  yang sama: kode release, kunci debug, `profileable` dari shell.)
 - Pertahankan nama section `stored.unlock.*` agar angka bisa dibandingkan dengan catatan ini.
 - Ukur juga waktu salin password dan scroll 1.000 entri (tech.md) setelah spec 2.

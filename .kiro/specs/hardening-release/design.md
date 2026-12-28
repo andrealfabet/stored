@@ -96,7 +96,7 @@ flowchart LR
   Hasil ditulis plugin ke `app/src/release/generated/baselineProfiles/baseline-prof.txt` dan `startup-prof.txt`,
   lalu di-commit apa adanya (REQ-32.3). Profil tidak disunting tangan.
 - `BaselineProfileRule` butuh Android 13+ tanpa root; perangkat acuan memakai Android 16. Emulator tidak dipakai
-  untuk membuat profil.
+  untuk membuat profil. (Diganti ADR-48: HP acuan membekukan proses benchmark, jadi profil dibuat di emulator.)
 - Skenario (REQ-32.1): cold start ke layar kunci, unlock PIN, gulir daftar ke bawah dan kembali, ketuk entri (salin),
   ketuk dua kali (popup "Lihat password") lalu tutup, swipe kiri ke form edit lalu kembali, buka riwayat lalu kembali.
   Skenario cold start dijalankan dengan `includeInStartupProfile = true`.
@@ -437,6 +437,21 @@ dan membuat ulang Baseline Profile.
 - **Pilihan:** task Gradle kecil + file konfigurasi, tanpa plugin lisensi pihak ketiga (OSS Licenses Plugin butuh Play
   services).
 - **Alasan:** REQ-NF.17 (tidak ada dependensi runtime baru) dan build gagal bila lisensi dependensi baru belum tercatat.
+
+### ADR-48 Macrobenchmark di emulator, bukan di HP acuan
+- **Konteks:** saat task 33.1 (2026-12-26), `Usf_Hiber` (Transsion) di HP acuan Infinix Note 50 membekukan proses APK
+  `:benchmark` (uid sendiri, tanpa window) sekitar 1 detik setelah Perfetto mulai, sehingga iterasi pertama tidak
+  pernah selesai. Tidak berhasil: `stay_on_while_plugged_in`, whitelist deviceidle, standby bucket, broadcast ke
+  receiver APK benchmark, setelan baterai "tanpa batasan", membuka Stored di depan, dan foreground service dengan
+  notifikasi. Tanpa root, pembekuan ini tidak bisa dimatikan.
+- **Pilihan:** Macrobenchmark dan pembuatan Baseline Profile dijalankan di emulator AVD `Pixel_10` (API 37,
+  x86_64) dengan `-e androidx.benchmark.suppressErrors EMULATOR`. Disetujui pengguna 2026-12-26.
+- **Alasan:** emulator tidak punya pembeku vendor, jadi benchmark dan generator berjalan sampai selesai; profil
+  berisi kelas dan method yang dipakai jalur utama, bukan waktu, sehingga tetap berlaku di HP.
+- **Konsekuensi:** angka Macrobenchmark diberi label "emulator, bukan HP acuan" dan tidak dipakai untuk menyatakan
+  target REQ-NF.15 tercapai di HP; angka HP tetap diambil dengan cara ukur manual yang sudah ada di `docs/perf/`.
+  Bagian 3.2, ADR-34 dan task 33.3 sampai 33.5 yang menyebut HP acuan untuk Macrobenchmark dibaca sebagai emulator.
+  Dinilai ulang bila tersedia HP uji tanpa pembeku vendor.
 
 ## 10. Strategi testing
 
