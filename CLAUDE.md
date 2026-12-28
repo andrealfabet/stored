@@ -69,7 +69,8 @@ CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:ch
 - Android Lint warnings (`warningsAsErrors`).
 - Importing `android.util.Log`, `android.widget.Toast` (use `StoredSnackbar`), Compose `Dialog`/`Popup`, Material3
   `AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet` outside `ui/designsystem/secure/`. Use `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet`
-  (each sets `SecureFlagPolicy.SecureOn`, since every dialog is its own window).
+  (each sets `SecureFlagPolicy.SecureOn`, since every dialog is its own window) Other
+  window-opening APIs (`DropdownMenu`, `DatePickerDialog`, ...) are banned too; add a secure wrapper first.
 - `android.enableR8.fullMode=false` in `gradle.properties`, and `fallbackToDestructiveMigration` anywhere. Room schemas are exported to `app/schemas/` and committed; every
   schema change needs an explicit migration and a `MigrationTest`.
 - Merged manifest (including dependencies) declaring `INTERNET`, missing backup exclusions, or exporting anything

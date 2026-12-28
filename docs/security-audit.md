@@ -19,10 +19,10 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 
 | No. | Temuan | Tingkat | Keputusan |
 | --- | --- | --- | --- |
-| T1 | Kalibrasi Argon2id PIN bisa memilih biaya di bawah target | Sedang | Usulan disetujui, belum dikerjakan |
-| T2 | Aturan backup Android tidak menyebut penyimpanan device-protected | Rendah | Usulan disetujui, belum dikerjakan |
-| T3 | API pembuka window lain (misalnya `DropdownMenu`) belum dilarang | Rendah | Usulan disetujui, belum dikerjakan |
-| T4 | Pembatalan kunci sidik jari sungguhan tidak diuji otomatis | Rendah | Usulan disetujui, belum dikerjakan |
+| T1 | Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk | Sedang | Terbukti di HP; perbaikan menunggu keputusan |
+| T2 | Aturan backup Android tidak menyebut penyimpanan device-protected | Rendah | Diperbaiki |
+| T3 | API pembuka window lain (misalnya `DropdownMenu`) belum dilarang | Rendah | Diperbaiki |
+| T4 | Pembatalan kunci sidik jari sungguhan tidak diuji otomatis | Rendah | Test ditambahkan; cek manual belum |
 
 `SecretLeakTest` dan `SecureWindowCoverageTest` tidak menemukan kebocoran atau window tanpa `FLAG_SECURE`.
 
@@ -35,7 +35,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | 3. Perangkat hilang saat terkunci | `KeyHierarchyTest.blobNeedsThisDevicesKeystore`, `AttemptLimiterTest` (J), `SessionManagerDeviceTest.lockClosesTheRealDatabase` (D) | Temuan | T1 menyangkut biaya tebakan PIN |
 | 4. Screenshot, rekaman, Recents, overlay | `SecureWindowCoverageTest`, `PinKeypadTest.windowFiltersObscuredTouchesOnlyWhileKeypadIsShown` (D) | Terbukti | |
 | 5. Aplikasi lain membaca clipboard | `ClipboardGuardTest` (J), `AndroidSystemClipboardTest.secretIsMarkedSensitiveAndCarriesTheToken` (D) | Batasan | Waktu bacanya dibatasi, tetapi pembacaan tidak bisa dicegah |
-| 6. ADB backup atau cloud backup | `verifyReleaseArtifact`, `ApkManifestCheckTest` (J) | Temuan | T2 |
+| 6. ADB backup atau cloud backup | `verifyReleaseArtifact`, `ApkManifestCheckTest` (J) | Terbukti | T2, diperbaiki |
 
 ## Hierarki kunci
 
@@ -43,8 +43,8 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | --- | --- | --- | --- |
 | VK 32 byte acak, tidak pernah disimpan polos | `KeyHierarchyTest.vaultKeyIsNeverWrittenInTheClear`, `KeyHierarchyTest.blobCarriesCalibratedParamsAndFreshSalt`, `KeyBlobStoreTest.fileHoldsOnlyKeyMaterialFields` (J) | Terbukti | |
 | Jalur PIN: Argon2id, lalu AES-GCM, lalu kunci Keystore | `Argon2idKdfTest.rfc9106Argon2idVector`, `KeyHierarchyTest.wrongPinFailsAtInnerTag`, `KeyHierarchyTest.damagedOuterLayerIsNotAWrongPin` (J), `AndroidKeystoreKeysTest` (D) | Terbukti | |
-| Jalur biometrik: kunci terpisah, `BiometricPrompt` dengan `CryptoObject` | `KeyHierarchyTest.bioBlobDoesNotOpenThroughPinPath`, `BiometricOfferViewModelTest` (J), `LockScreenTest.fingerprintPromptOpensOnceAndUnlocks` (D) | Sebagian | Test memakai `FakeBiometricGate`; syarat sidik jari di Keystore dipasang di `AndroidKeystoreKeys` |
-| Sidik jari baru membatalkan kunci, PIN tetap bekerja | `KeyHierarchyTest.newEnrollmentInvalidatesBiometric` (J), `LockScreenTest.newEnrollmentTurnsFingerprintOffAndPinStillWorks` (D) | Temuan | T4 |
+| Jalur biometrik: kunci terpisah, `BiometricPrompt` dengan `CryptoObject` | `KeyHierarchyTest.bioBlobDoesNotOpenThroughPinPath`, `BiometricOfferViewModelTest` (J), `LockScreenTest.fingerprintPromptOpensOnceAndUnlocks` (D) | Sebagian | Test memakai `FakeBiometricGate`; sifat kunci asli diperiksa `AndroidKeystoreKeysTest` di perangkat yang punya sidik jari |
+| Sidik jari baru membatalkan kunci, PIN tetap bekerja | `KeyHierarchyTest.newEnrollmentInvalidatesBiometric` (J), `LockScreenTest.newEnrollmentTurnsFingerprintOffAndPinStillWorks`, `AndroidKeystoreKeysTest.fingerprintKeyNeedsAuthPerUseAndDiesWithANewEnrolment` (D) | Sebagian | T4: cek manual belum dilakukan |
 | `dbKey` dan `fieldKey` dari HKDF-SHA256 | `HkdfTest.rfc5869Case1`, `HkdfTest.dbAndFieldLabelsGiveDistinct32ByteKeys` (J) | Terbukti | Kunci snapshot punya label sendiri: `HkdfTest.snapshotLabelGivesAThirdDistinctKey` |
 | Ganti PIN hanya membungkus ulang VK | `KeyHierarchyTest.changePinKeepsDbKeyAndSwapsPin`, `SessionManagerTest.changePinRewrapsWithoutTouchingTheDatabase` (J) | Terbukti | |
 | StrongBox bila ada, selain itu TEE | `AndroidKeystoreKeysTest.strongBoxRequestFallsBackToTeeWhenUnavailable` (D) | Terbukti | |
@@ -81,7 +81,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | Butir | Bukti | Status | Catatan |
 | --- | --- | --- | --- |
 | `FLAG_SECURE` di Activity sebelum `setContent` | `MainActivityTest.windowHasFlagSecure`, `SecureWindowCoverageTest.everyWindowIsSecure` (D) | Sebagian | Test membuktikan flag aktif; urutannya terhadap `setContent` hanya terlihat di kode `MainActivity` |
-| Semua dialog, popup, dan bottom sheet aman | `SecureWindowCoverageTest.catalogueMatchesTheCode`, `SecureWindowsTest` (D), `generateSecureWindowInventory`, `SecureWindowInventoryTest`, detekt `ForbiddenImport` (J) | Temuan | Semua window yang ada sekarang lulus; T3 menyangkut window baru |
+| Semua dialog, popup, dan bottom sheet aman | `SecureWindowCoverageTest.catalogueMatchesTheCode`, `SecureWindowsTest` (D), `generateSecureWindowInventory`, `SecureWindowInventoryTest`, detekt `ForbiddenImport` (J) | Terbukti | T3, diperbaiki |
 | Sentuhan lewat overlay ditolak di PIN pad dan konfirmasi hapus | `PinKeypadTest.windowFiltersObscuredTouchesOnlyWhileKeypadIsShown`, `EntryEditorCloseTest.deleteAsksInASecureFilteringDialogThenSoftDeletes`, `ImportScreenTest.replaceIgnoresTouchesThroughOverlays` (D) | Terbukti | |
 | Tidak ada rahasia di toast atau notifikasi | `checkForbiddenPatterns`, detekt `ForbiddenImport` (J), `SecretLeakTest.noSecretLeavesTheApp` (D) | Terbukti | Toast dilarang seluruhnya |
 
@@ -131,25 +131,26 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | Butir | Bukti | Status | Catatan |
 | --- | --- | --- | --- |
 | Tanpa permission jaringan | `verifyReleaseArtifact`, `verifyReleaseMergedManifest`, `checkBannedDependencies` (J) | Terbukti | Diperiksa di APK jadi, termasuk library transitif |
-| `allowBackup="false"` dan aturan pengecualian | `verifyReleaseArtifact`, `ApkManifestCheckTest` (J) | Temuan | T2 |
+| `allowBackup="false"` dan aturan pengecualian | `verifyReleaseArtifact`, `ApkManifestCheckTest` (J) | Terbukti | T2, diperbaiki |
 | Hanya launcher activity yang diekspor | `verifyReleaseArtifact`, `verifyReleaseMergedManifest` (J) | Terbukti | Komponen ber-permission `DUMP` diterima, karena aplikasi biasa tidak bisa memilikinya |
 | Tanpa panggilan `Log` di APK release, tanpa rahasia di log | `verifyReleaseArtifact`, detekt `ForbiddenImport` (J), `SecretLeakTest.noSecretLeavesTheApp` (D) | Terbukti | `SecretLeakTest` memeriksa log seluruh perangkat, pada build debug |
 | Field password: keyboard password, tanpa autocorrect dan learning | `FormFieldsTest.passwordFieldAsksForPasswordKeyboardWithoutLearning` (D) | Batasan | Keyboard pihak ketiga bisa mengabaikan permintaan itu |
 
 ## Temuan
 
-### T1. Kalibrasi Argon2id PIN bisa memilih biaya di bawah target (sedang)
+### T1. Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk (sedang)
 
-- **Fakta:** pada satu vault di emulator API 37, unlock menghabiskan median 197 ms untuk Argon2id; pada vault lain di
-  emulator yang sama, 428 ms. Targetnya 300-500 ms. Angka ada di `docs/perf/2026-12-28-macrobenchmark.md`.
-- **Dugaan, belum dibuktikan:** biaya dipilih sekali saat vault dibuat, dari tiga pengukuran per kandidat. Bila
-  perangkat sedang sibuk, atau kode Argon2id belum dikompilasi JIT, pengukuran terlalu lambat dan biaya yang dipilih
-  terlalu rendah.
-- **Dampak:** tebakan PIN lebih murah dari rancangan sampai PIN diganti. Penyerang tetap harus menebak lewat Keystore
-  perangkat itu, dan jeda percobaan tetap berlaku di aplikasi.
-- **Usulan:** ukur dulu di HP acuan untuk memastikan masalahnya ada di perangkat sungguhan. Bila ada, tambahkan putaran
-  pemanasan sebelum mengukur, atau kalibrasi ulang saat unlock dengan PIN bila durasinya di bawah 300 ms.
-- **Keputusan:** usulan disetujui 29 Desember 2026, belum dikerjakan.
+- **Fakta:** di HP acuan, vault yang dibuat dalam keadaan biasa menghabiskan median 407 dan 469 ms per unlock. Vault
+  yang dibuat saat HP dibebani menghabiskan 230 dan 191 ms. Targetnya 300-500 ms. Lihat
+  `docs/perf/2026-12-29-pin-kdf-phone.md`. Di emulator pernah terukur 197 ms.
+- **Sebab:** biaya dipilih sekali saat vault dibuat, dari tiga pengukuran per kandidat. Beban membuat pengukuran lebih
+  lambat, sehingga biaya yang dipilih terlalu rendah.
+- **Dampak:** tebakan PIN kira-kira dua kali lebih murah dari rancangan, sampai PIN diganti. Penyerang tetap harus
+  menebak lewat Keystore perangkat itu, dan jeda percobaan tetap berlaku di aplikasi.
+- **Usulan:** setelah unlock dengan PIN yang benar, bila Argon2id selesai di bawah 300 ms, kalibrasi ulang dan bungkus
+  ulang VK dengan biaya baru, seperti saat ganti PIN. Biaya tidak pernah diturunkan. Ini juga memperbaiki vault yang
+  sudah ada.
+- **Keputusan:** pengukuran disetujui dan selesai 29 Desember 2026. Perubahan kalibrasi menunggu keputusan.
 
 ### T2. Aturan backup tidak menyebut penyimpanan device-protected (rendah)
 
@@ -159,7 +160,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
   `allowBackup` sudah `false`.
 - **Usulan:** tambahkan `device_root`, `device_file`, `device_database`, dan `device_sharedpref` ke kedua file, dan
   wajibkan di `ApkManifestCheck`.
-- **Keputusan:** usulan disetujui 29 Desember 2026, belum dikerjakan.
+- **Keputusan:** disetujui dan diperbaiki 29 Desember 2026.
 
 ### T3. API pembuka window lain belum dilarang (rendah)
 
@@ -169,7 +170,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 - **Dampak:** tidak ada sekarang, karena kode aplikasi tidak memakainya. Pemakaian baru tidak akan ditolak build dan
   tidak akan diuji `SecureWindowCoverageTest`.
 - **Usulan:** tambahkan API itu ke `ForbiddenImport`.
-- **Keputusan:** usulan disetujui 29 Desember 2026, belum dikerjakan.
+- **Keputusan:** disetujui dan diperbaiki 29 Desember 2026: 15 API ditambahkan ke `ForbiddenImport`.
 
 ### T4. Pembatalan kunci sidik jari sungguhan tidak diuji otomatis (rendah)
 
@@ -180,7 +181,9 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
   bisa membuka vault.
 - **Usulan:** tambahkan test perangkat yang membaca `KeyInfo.isInvalidatedByBiometricEnrollment` dari kunci biometrik di
   perangkat yang punya sidik jari terdaftar, dan masukkan pendaftaran sidik jari ke daftar periksa rilis (36.5).
-- **Keputusan:** usulan disetujui 29 Desember 2026, belum dikerjakan.
+- **Keputusan:** disetujui 29 Desember 2026. Test `fingerprintKeyNeedsAuthPerUseAndDiesWithANewEnrolment` ditambahkan
+  dan lulus di HP acuan; emulator tanpa sidik jari melewatinya. Pendaftaran sidik jari baru secara manual belum
+  dilakukan, dan perlu masuk ke daftar periksa rilis saat 36.5 dikerjakan.
 
 ### Dicatat di tempat lain
 

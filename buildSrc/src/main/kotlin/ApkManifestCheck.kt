@@ -78,7 +78,10 @@ object ApkManifestCheck {
 
     private val permissionTags = listOf("uses-permission", "uses-permission-sdk-23")
     private val componentTags = listOf("activity", "activity-alias", "service", "receiver", "provider")
-    private val backupDomains = listOf("root", "file", "database", "sharedpref", "external")
+    private val storageDomains = listOf("root", "file", "database", "sharedpref")
+
+    /** Stored uses no device-protected storage; excluding it too means a later use cannot leak into a backup. */
+    private val backupDomains = storageDomains + storageDomains.map { "device_$it" } + "external"
 
     fun manifestProblems(manifest: XmlNode): List<String> {
         val application = manifest.children.single { it.name == "application" }

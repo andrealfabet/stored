@@ -95,7 +95,8 @@ class ApkManifestCheckTest {
 
     @Test
     fun everyBackupDomainMustBeExcluded() {
-        for (domain in listOf("root", "file", "database", "sharedpref", "external")) {
+        val storage = listOf("root", "file", "database", "sharedpref")
+        for (domain in storage + storage.map { "device_$it" } + "external") {
             fun String.dropDomain() = replace("\"$domain\"", "\"other\"")
             assertEquals(
                 listOf("<full-backup-content> does not exclude the domain $domain"),
