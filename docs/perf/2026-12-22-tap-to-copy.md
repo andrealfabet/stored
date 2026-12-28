@@ -9,7 +9,7 @@ dalam waktu kurang dari 100 ms di perangkat kelas menengah.
 | --- | --- |
 | Perangkat | Infinix Note 50 (X6855), MediaTek MT6789 (kelas Helio G100), RAM 8 GB |
 | Android | 16 (API 36) |
-| Build | `benchmark`: kode release (R8, tidak debuggable), ditandatangani kunci debug, `profileable` dari shell |
+| Build | `benchmark`: kode release (R8, tidak debuggable), ditandatangani kunci debug, `profileable` dari shell (diganti `benchmarkRelease` di task 33.1) |
 | Status kompilasi | Bawaan setelah `adb install` (profil dari library di APK), tanpa kompilasi ulang |
 | Vault | Vault baru, PIN 6 digit, 1 entri (judul, username, password 16 karakter), sidik jari tidak aktif |
 

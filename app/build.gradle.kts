@@ -8,6 +8,7 @@ plugins {
     alias(libs.plugins.hilt)
     alias(libs.plugins.ktlint)
     alias(libs.plugins.detekt)
+    alias(libs.plugins.baselineprofile)
 }
 
 android {
@@ -31,13 +32,6 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-        }
-        // Release code (R8, not debuggable) signed with the debug key, for performance measurements on a device
-        // (task 12.5) and later Macrobenchmark (spec 5). Never distributed.
-        create("benchmark") {
-            initWith(getByName("release"))
-            signingConfig = signingConfigs.getByName("debug")
-            matchingFallbacks += listOf("release")
         }
     }
 
@@ -105,6 +99,24 @@ val checkForbiddenPatterns =
     }
 
 tasks.named("check") { dependsOn(checkForbiddenPatterns) }
+
+// REQ-33.8, spec 5 ADR-35: the sample vault the benchmarks import, written by production code on the test classpath.
+val benchmarkFixture = rootProject.file("benchmark/src/main/assets/bench-vault.stored")
+
+tasks.register<JavaExec>("writeBenchmarkFixture") {
+    group = "benchmark"
+    description = "Writes the fake vault that :benchmark imports. Run after changing BenchmarkVault, then commit the file."
+    val unitTest = tasks.named<Test>("testDebugUnitTest").get()
+    classpath = unitTest.classpath
+    javaLauncher.set(unitTest.javaLauncher)
+    mainClass.set("io.github.andrealfabet.stored.data.backup.BenchmarkVaultKt")
+    args(benchmarkFixture.path)
+}
+
+// BenchmarkFixtureTest reads the committed file, so a changed file must run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs.files(benchmarkFixture).withPathSensitivity(PathSensitivity.RELATIVE).withPropertyName("benchmarkFixture")
+}
 
 /**
  * REQ-8.1 to REQ-8.3: the merged manifest (including every dependency) must not request INTERNET,
@@ -208,6 +220,8 @@ dependencies {
     implementation(libs.androidx.lifecycle.process)
     implementation(libs.kotlinx.coroutines.android)
     ksp(libs.room.compiler)
+    implementation(libs.androidx.profileinstaller)
+    baselineProfile(project(":benchmark"))
     debugImplementation(libs.compose.ui.tooling)
     debugImplementation(libs.compose.ui.test.manifest)
 
