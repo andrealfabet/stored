@@ -19,7 +19,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 
 | No. | Temuan | Tingkat | Keputusan |
 | --- | --- | --- | --- |
-| T1 | Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk | Sedang | Terbukti di HP; perbaikan menunggu keputusan |
+| T1 | Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk | Sedang | Diperbaiki |
 | T2 | Aturan backup Android tidak menyebut penyimpanan device-protected | Rendah | Diperbaiki |
 | T3 | API pembuka window lain (misalnya `DropdownMenu`) belum dilarang | Rendah | Diperbaiki |
 | T4 | Pembatalan kunci sidik jari sungguhan tidak diuji otomatis | Rendah | Test ditambahkan; cek manual belum |
@@ -32,7 +32,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | --- | --- | --- | --- |
 | 1. Malware tanpa root membaca file aplikasi atau backup | `StoredDatabaseTest.fileIsNotPlainSqlite` (D), `KeyHierarchyTest.vaultKeyIsNeverWrittenInTheClear` (J), `BackupContainerTest.everyChangedByteIsRejected` (J) | Terbukti | Sandbox Android adalah lapis pertama |
 | 2. Penyerang memegang file `.stored` | `BackupContainerTest.passwordRoundTripAndWrongPassword`, `BackupContainerTest.headerSaysNothingAboutTheContent`, `BackupKdfCalibratorTest.neverBelowTheMinimum` (J) | Terbukti | Kekuatannya bergantung pada password backup, lihat "Batasan" |
-| 3. Perangkat hilang saat terkunci | `KeyHierarchyTest.blobNeedsThisDevicesKeystore`, `AttemptLimiterTest` (J), `SessionManagerDeviceTest.lockClosesTheRealDatabase` (D) | Temuan | T1 menyangkut biaya tebakan PIN |
+| 3. Perangkat hilang saat terkunci | `KeyHierarchyTest.blobNeedsThisDevicesKeystore`, `AttemptLimiterTest` (J), `SessionManagerDeviceTest.lockClosesTheRealDatabase` (D) | Terbukti | Biaya tebakan PIN: T1, diperbaiki |
 | 4. Screenshot, rekaman, Recents, overlay | `SecureWindowCoverageTest`, `PinKeypadTest.windowFiltersObscuredTouchesOnlyWhileKeypadIsShown` (D) | Terbukti | |
 | 5. Aplikasi lain membaca clipboard | `ClipboardGuardTest` (J), `AndroidSystemClipboardTest.secretIsMarkedSensitiveAndCarriesTheToken` (D) | Batasan | Waktu bacanya dibatasi, tetapi pembacaan tidak bisa dicegah |
 | 6. ADB backup atau cloud backup | `verifyReleaseArtifact`, `ApkManifestCheckTest` (J) | Terbukti | T2, diperbaiki |
@@ -65,7 +65,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | Jeda 30 detik setelah 3 kali salah, lalu berlipat dua | `AttemptLimiterTest.thirdFailureStartsThirtySecondCooldown`, `AttemptLimiterTest.cooldownDoublesForEachFurtherFailure`, `AttemptLimiterTest.rebootRestartsTheFullCooldown` (J) | Terbukti | Ganti PIN memakai hitungan yang sama: `SessionManagerTest.verifyPinCoolsDownLikeTheLockScreen` |
 | Gagal sidik jari tidak dihitung | `SessionManagerTest.biometricUnlockWorksAndItsFailuresAreNotCounted` (J) | Terbukti | |
 | Hapus vault setelah 10 kali gagal, default mati, dengan peringatan | `AttemptLimiterTest.tenthFailureRequiresWipeWhenOptionIsOn`, `SessionManagerTest.tenthWrongPinWipesWhenOptionIsOn` (J), `SecuritySettingsScreenTest.wipeOptionNeedsConfirmationInASecureDialog` (D) | Terbukti | |
-| Argon2id PIN 300-500 ms, parameter disimpan | `Argon2CalibratorTest` (J), `UnlockBenchmark` (manual, emulator) | Temuan | T1. Algoritma pemilihannya teruji; hasilnya di perangkat bisa meleset |
+| Argon2id PIN 300-500 ms, parameter disimpan | `Argon2CalibratorTest`, `PinRecalibrationTest` (J), `UnlockBenchmark` (manual, emulator) | Sebagian | T1, diperbaiki. Durasi di perangkat hanya diukur manual |
 
 ## Sesi dan memori
 
@@ -150,7 +150,10 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 - **Usulan:** setelah unlock dengan PIN yang benar, bila Argon2id selesai di bawah 300 ms, kalibrasi ulang dan bungkus
   ulang VK dengan biaya baru, seperti saat ganti PIN. Biaya tidak pernah diturunkan. Ini juga memperbaiki vault yang
   sudah ada.
-- **Keputusan:** pengukuran disetujui dan selesai 29 Desember 2026. Perubahan kalibrasi menunggu keputusan.
+- **Keputusan:** disetujui dan diperbaiki 29 Desember 2026 (ADR-49 spec hardening-release). Di HP acuan, satu vault yang
+  mulai dari 255 ms naik ke 474 ms setelah satu unlock.
+- **Sisa risiko:** vault yang hanya dibuka dengan sidik jari tetap memakai biaya lama sampai PIN dipakai. Salinan PIN
+  ada di memori beberapa detik setelah unlock yang memicu perbaikan, dan dihapus saat vault terkunci.
 
 ### T2. Aturan backup tidak menyebut penyimpanan device-protected (rendah)
 

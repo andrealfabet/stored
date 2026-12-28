@@ -6,6 +6,7 @@ import io.github.andrealfabet.stored.data.PinBlob
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -120,6 +121,42 @@ class KeyHierarchyTest {
         assertEquals(16, a.pin.salt.size)
         assertFalse(a.pin.salt.contentEquals(b.pin.salt))
         assertFalse(a.keys.vk.contentEquals(b.keys.vk))
+    }
+
+    @Test
+    fun belowTargetOnlyWhenFastAndNotAtTheMaximum() {
+        val low = Argon2Params(64 * 1024, 2)
+        assertTrue(hierarchy.isBelowTarget(low, 299))
+        assertFalse(hierarchy.isBelowTarget(low, 300))
+        assertFalse(hierarchy.isBelowTarget(Argon2Params(64 * 1024, 10), 100))
+        assertTrue(hierarchy.isBelowTarget(Argon2Params(32 * 1024, 10), 100))
+    }
+
+    @Test
+    fun strongerParamsNeverLowerTheCost() {
+        fun calibratedTo(params: Argon2Params) = KeyHierarchy(keystore, calibrate = { params })
+        val current = Argon2Params(64 * 1024, 3)
+        val higher = Argon2Params(64 * 1024, 4)
+        assertEquals(higher, calibratedTo(higher).strongerParams(current))
+        assertNull(calibratedTo(current).strongerParams(current))
+        assertNull(calibratedTo(Argon2Params(64 * 1024, 2)).strongerParams(current))
+        assertNull("less memory", calibratedTo(Argon2Params(32 * 1024, 10)).strongerParams(current))
+        assertNull("more memory, less work", calibratedTo(current).strongerParams(Argon2Params(32 * 1024, 8)))
+    }
+
+    @Test
+    fun rewrapKeepsTheVaultKeyAndThePinUnderNewCosts() {
+        val created = hierarchy.createVault(pin())
+        val typed = pin()
+        val stronger = cheap.copy(iterations = cheap.iterations + 1)
+
+        val blob = hierarchy.rewrapPin(created.keys.vk, typed, stronger)
+
+        assertEquals(stronger, blob.params)
+        assertEquals(created.pin.length, blob.length)
+        assertFalse(blob.salt.contentEquals(created.pin.salt))
+        assertTrue(typed.all { it == '\u0000' })
+        assertArrayEquals(created.keys.vk, hierarchy.unlockWithPin(pin(), blob).vk)
     }
 
     @Test
