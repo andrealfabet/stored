@@ -1,6 +1,7 @@
 /** Bans that detekt cannot express without type resolution, or that are not in Kotlin files. */
 object ForbiddenPatterns {
-    private val sourceBans = listOf("fallbackToDestructiveMigration")
+    // Toast is a detekt import ban too; this also catches a fully qualified use and the folder detekt skips (REQ-34.5).
+    private val sourceBans = listOf("fallbackToDestructiveMigration", "android.widget.Toast")
     private val r8FullModeOff = Regex("""^\s*android\.enableR8\.fullMode\s*[=:\s]\s*false\s*$""", RegexOption.IGNORE_CASE)
 
     fun inSource(

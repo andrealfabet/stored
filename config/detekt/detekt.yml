@@ -5,6 +5,8 @@ style:
     imports:
       - value: 'android.util.Log'
         reason: 'No logging of vault data (REQ-8.5). Use a debug-only logger that never receives secrets.'
+      - value: 'android.widget.Toast'
+        reason: 'Toasts are shown outside the FLAG_SECURE window. Use StoredSnackbar or inline text (REQ-34.5).'
       - value: 'androidx.compose.ui.window.Dialog'
         reason: 'Use SecureDialog from ui.designsystem.secure (REQ-7.2).'
       - value: 'androidx.compose.ui.window.Popup'

@@ -87,7 +87,7 @@ detekt {
 val checkForbiddenPatterns =
     tasks.register("checkForbiddenPatterns") {
         group = "verification"
-        description = "Fails on destructive Room migrations in app sources and on R8 full mode turned off."
+        description = "Fails on destructive Room migrations and toasts in app sources, and on R8 full mode turned off."
         val sources = fileTree("src") { include("**/*.kt") }
         val gradleProperties = rootProject.file("gradle.properties")
         val appDir = projectDir
@@ -190,6 +190,18 @@ androidComponents {
                 )
             }
         tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
+    }
+
+    // REQ-34.3: what the release APK really contains, transitive libraries included (spec 5 ADR-39).
+    onVariants(selector().withName("release")) { variant ->
+        val checkBannedDependencies =
+            tasks.register<CheckBannedDependenciesTask>("checkBannedDependencies") {
+                group = "verification"
+                description = "Fails when a library from config/security/banned-dependencies.txt is on the release classpath."
+                rootComponent.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+                bannedList.set(rootProject.file("config/security/banned-dependencies.txt"))
+            }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(checkBannedDependencies) }
     }
 }
 

@@ -44,7 +44,7 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew connectedDebugAndroidTest           # instrumented tests (needs emulator/device)
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.andrealfabet.stored.ui.StoredRootTest
 ./gradlew ktlintFormat                        # auto-fix formatting
-./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks, buildSrc tests
+./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest, forbidden-pattern + banned-dependency checks, buildSrc tests
 ./gradlew verifyReleaseArtifact               # builds release and checks the APK: manifest, backup rules, no Log calls, profile, signature
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
@@ -67,8 +67,8 @@ CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:ch
 
 `app/build.gradle.kts` and `config/detekt/detekt.yml` fail the build on:
 - Android Lint warnings (`warningsAsErrors`).
-- Importing `android.util.Log`, Compose `Dialog`/`Popup`, Material3 `AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet`
-  outside `ui/designsystem/secure/`. Use `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet`
+- Importing `android.util.Log`, `android.widget.Toast` (use `StoredSnackbar`), Compose `Dialog`/`Popup`, Material3
+  `AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet` outside `ui/designsystem/secure/`. Use `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet`
   (each sets `SecureFlagPolicy.SecureOn`, since every dialog is its own window).
 - `android.enableR8.fullMode=false` in `gradle.properties`, and `fallbackToDestructiveMigration` anywhere. Room schemas are exported to `app/schemas/` and committed; every
   schema change needs an explicit migration and a `MigrationTest`.
@@ -76,7 +76,9 @@ CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:ch
   other than the launcher activity (`verify<Variant>MergedManifest`).
 
 Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic:android-database-sqlcipher`
-(use `sqlcipher-android`), anything analytics/crash-reporting/ads/network.
+(use `sqlcipher-android`), anything analytics/crash-reporting/ads/network. `:app:checkBannedDependencies` (part of
+`check`) rejects them on the release classpath, transitive ones included; the list is
+`config/security/banned-dependencies.txt`.
 
 ## Architecture
 
