@@ -103,7 +103,8 @@ object VaultModule {
         hierarchy: KeyHierarchy,
         storage: VaultStorage,
         limiter: AttemptLimiter,
-    ) = SessionManager(hierarchy, storage, limiter, trace = AndroidPerfTrace())
+        @ApplicationScope scope: CoroutineScope,
+    ) = SessionManager(hierarchy, storage, limiter, trace = AndroidPerfTrace(), background = scope)
 
     /** One per process, so the Argon2id sample of a backup is taken once per session (spec 4 ADR-25). */
     @Provides

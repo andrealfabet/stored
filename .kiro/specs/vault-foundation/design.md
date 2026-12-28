@@ -232,7 +232,7 @@ Skema versi 1 (REQ-5.8). Kolom password sudah disiapkan untuk spec 2; spec ini t
 - **Konteks:** PIN hanya 6-16 digit, ruang tebakan kecil. Brute force sudah dibatasi Keystore (hanya di perangkat), jeda bertingkat, dan opsi hapus vault. Argon2id menambah biaya per tebakan tanpa membuat unlock terasa lambat.
 - **Pilihan:** memori tetap `m = 64 MiB`, `p = 1`; `t` dikalibrasi saat setup: mulai `t = 2`, naikkan sampai satu derivasi memakan 300-500 ms (median 3 kali ukur), batas atas `t = 10`. Jika `t = 2` sudah lebih dari 500 ms (perangkat sangat lambat), turunkan `m` ke 32 MiB, batas bawah `m = 32 MiB, t = 2`.
 - **Alasan:** memori 64 MiB membuat serangan GPU mahal tanpa berisiko OOM di perangkat menengah; mengkalibrasi `t` lebih stabil daripada mengkalibrasi `m`.
-- **Konsekuensi:** parameter disimpan per vault di `keys.json`. Ganti PIN mengkalibrasi ulang. Unlock PIN = sekitar 400 ms KDF + operasi Keystore; target REQ-NF.2 diukur di luar waktu KDF.
+- **Konsekuensi:** parameter disimpan per vault di `keys.json`. Ganti PIN mengkalibrasi ulang. Unlock PIN yang KDF-nya di bawah 300 ms menaikkan biaya di belakang layar (hardening-release ADR-49). Unlock PIN = sekitar 400 ms KDF + operasi Keystore; target REQ-NF.2 diukur di luar waktu KDF.
 
 ### ADR-2 Biometrik di API 29
 

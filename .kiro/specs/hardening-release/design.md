@@ -456,6 +456,18 @@ dan membuat ulang Baseline Profile.
   atas Stored; PIN pad lalu membuang semua sentuhan, sesuai REQ-7.3. Skenario yang mengetuk UI memakai rule
   `WindowAnimationsOff`, yang mematikan animasi window sistem selama test dan mengembalikannya sesudahnya.
 
+### ADR-49 Biaya Argon2id PIN dinaikkan setelah unlock yang terlalu cepat
+- **Konteks:** temuan audit T1. Vault yang dibuat saat perangkat sibuk mendapat biaya di bawah target 300-500 ms
+  (REQ-5.5), dan biaya itu menetap sampai PIN diganti. Terukur di HP acuan: 190-230 ms.
+- **Pilihan:** bila Argon2id pada unlock PIN yang benar selesai di bawah 300 ms, `SessionManager` mengkalibrasi ulang 2
+  detik setelah vault terbuka, lalu membungkus ulang VK dengan PIN yang sama, salt baru, dan biaya baru. Disetujui
+  pengguna 2026-12-29.
+- **Pengaman:** biaya tidak pernah diturunkan. Blob baru dibuka sekali sebelum menggantikan yang lama, dan `keys.json`
+  ditulis atomik. Lock, hapus vault, atau ganti PIN di tengah jalan membatalkan penulisan.
+- **Konsekuensi:** salinan PIN tetap di memori beberapa detik setelah unlock, sampai selesai atau vault terkunci. Unlock
+  yang memicunya memakai CPU beberapa detik. Vault yang hanya dibuka dengan sidik jari tidak diperbaiki sampai PIN
+  dipakai lagi. Perangkat yang sudah di batas atas (64 MiB, `t = 10`) tidak dikalibrasi ulang.
+
 ## 10. Strategi testing
 
 | Yang diuji | Jenis | REQ |

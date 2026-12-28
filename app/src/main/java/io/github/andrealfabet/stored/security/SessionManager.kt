@@ -8,13 +8,18 @@ import io.github.andrealfabet.stored.crypto.WrongPinException
 import io.github.andrealfabet.stored.data.KeyBlob
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.data.OpenVaultDatabase
+import io.github.andrealfabet.stored.data.PinBlob
 import io.github.andrealfabet.stored.data.StoredDatabase
 import io.github.andrealfabet.stored.data.VaultStorage
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineDispatcher
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
@@ -71,6 +76,8 @@ class SessionManager(
     private val limiter: AttemptLimiter,
     private val dispatchers: SessionDispatchers = SessionDispatchers(),
     private val trace: PerfTrace = PerfTrace.None,
+    /** Outlives the lock screen, for [recalibrateLater]. Null in tests that do not look at it. */
+    private val background: CoroutineScope? = null,
 ) {
     private val _state = MutableStateFlow<SessionState>(SessionState.Locked)
     val state: StateFlow<SessionState> = _state.asStateFlow()
@@ -82,6 +89,9 @@ class SessionManager(
     private var keys: VaultKeys? = null
     private var openDatabase: OpenVaultDatabase? = null
     private var generation = 0L
+
+    /** The PIN of this unlock, kept only until [recalibrateLater] is done or [lock] runs. */
+    private var pinToRewrap: CharArray? = null
 
     /** The open database; only valid while [state] is Unlocked. */
     val database: StoredDatabase
@@ -139,16 +149,21 @@ class SessionManager(
     /** PIN unlock (REQ-3). Checks the cooldown first; the KDF runs on the crypto dispatcher. [pin] is wiped. */
     suspend fun unlockWithPin(pin: CharArray): UnlockResult =
         operations.withLock {
+            val typed = pin.copyOf() // The KDF wipes [pin].
             try {
-                unlockWithPinLocked(pin)
+                unlockWithPinLocked(pin, typed)
             } finally {
                 pin.fill('\u0000')
+                typed.fill('\u0000')
             }
         }
 
     // Wrong PIN and unusable blob are results for the UI, not errors, so the exceptions end here by design.
     @Suppress("ReturnCount", "SwallowedException")
-    private suspend fun unlockWithPinLocked(pin: CharArray): UnlockResult {
+    private suspend fun unlockWithPinLocked(
+        pin: CharArray,
+        typed: CharArray,
+    ): UnlockResult {
         if (_state.value == SessionState.Unlocked) return UnlockResult.Success
         val status = limiter.status()
         if (status is AttemptStatus.Cooldown) {
@@ -156,17 +171,87 @@ class SessionManager(
         }
         val blob = completeBlob() ?: return UnlockResult.Unavailable
         val startedAt = generationNow()
+        var kdfMillis = Long.MAX_VALUE
         val opened =
             try {
                 trace.section(TRACE_PIN_KDF) {
-                    withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) }
+                    withContext(dispatchers.crypto) { hierarchy.unlockWithPin(pin, blob.pin) { kdfMillis = it } }
                 }
             } catch (e: WrongPinException) {
                 return onWrongPin()
             } catch (e: GeneralSecurityException) {
                 return UnlockResult.Unavailable
             }
-        return openSession(opened, startedAt)
+        val result = openSession(opened, startedAt)
+        if (result == UnlockResult.Success && hierarchy.isBelowTarget(blob.pin.params, kdfMillis)) {
+            recalibrateLater(typed, blob.pin, startedAt)
+        }
+        return result
+    }
+
+    /**
+     * Raises the Argon2id cost of a vault whose setup ran on a busy device (REQ-5.5, spec 5 ADR-49). Runs after the
+     * vault is open, so unlocking is not delayed. Any failure leaves keys.json as it was; the next unlock tries again.
+     */
+    private fun recalibrateLater(
+        typed: CharArray,
+        current: PinBlob,
+        startedAt: Long,
+    ) {
+        val scope = background ?: return
+        synchronized(guard) {
+            if (generation != startedAt) return
+            pinToRewrap = typed.copyOf()
+        }
+        scope.launch(dispatchers.crypto) {
+            try {
+                // The first screen loads first; it would also make the measurement too slow again.
+                delay(SETTLE_MILLIS)
+                recalibrate(current, startedAt)
+            } catch (e: CancellationException) {
+                throw e
+            } catch (
+                @Suppress("TooGenericExceptionCaught", "SwallowedException") e: Exception,
+            ) {
+                // Nothing to report (REQ-8.5), and nothing was replaced.
+            } finally {
+                synchronized(guard) { if (generation == startedAt) dropPinLocked() }
+            }
+        }
+    }
+
+    @Suppress("ReturnCount") // Each return is a reason to leave the key file alone.
+    private suspend fun recalibrate(
+        current: PinBlob,
+        startedAt: Long,
+    ) {
+        if (generationNow() != startedAt) return
+        val params = hierarchy.strongerParams(current.params) ?: return
+        operations.withLock {
+            val blob = completeBlob()
+            // Another salt means Ganti PIN ran meanwhile: that calibrated too, and the PIN kept here is the old one.
+            if (blob == null || !blob.pin.salt.contentEquals(current.salt)) return
+            val (vk, pin) =
+                synchronized(guard) {
+                    val open = keys
+                    val kept = pinToRewrap
+                    if (generation != startedAt || open == null || kept == null) return
+                    open.vk.copyOf() to kept.copyOf()
+                }
+            try {
+                val stronger = hierarchy.rewrapPin(vk, pin, params)
+                withContext(dispatchers.io) { storage.blobs.write(blob.copy(pin = stronger)) }
+            } finally {
+                vk.fill(0)
+                pin.fill('\u0000')
+            }
+        }
+    }
+
+    /** Call with [guard] held. */
+    private fun dropPinLocked() {
+        pinToRewrap?.fill('\u0000')
+        pinToRewrap = null
     }
 
     private suspend fun onWrongPin(): UnlockResult =
@@ -346,6 +431,7 @@ class SessionManager(
         val (closing, wiping) =
             synchronized(guard) {
                 generation++
+                dropPinLocked()
                 val pair = openDatabase to keys
                 openDatabase = null
                 keys = null
@@ -452,7 +538,13 @@ class SessionManager(
     @VisibleForTesting
     internal fun openKeysForTest(): VaultKeys? = synchronized(guard) { keys }
 
+    @VisibleForTesting
+    internal fun keepsPinForTest(): Boolean = synchronized(guard) { pinToRewrap != null }
+
     companion object {
+        /** How long after an unlock the recalibration starts. */
+        const val SETTLE_MILLIS = 2_000L
+
         /** Keystore outer layer, Argon2id and the inner GCM open: the part REQ-NF.2 leaves out. */
         const val TRACE_PIN_KDF = "stored.unlock.pinKdf"
         const val TRACE_BIO_UNWRAP = "stored.unlock.bioUnwrap"

@@ -44,8 +44,8 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew connectedDebugAndroidTest           # instrumented tests (needs emulator/device)
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.andrealfabet.stored.ui.StoredRootTest
 ./gradlew ktlintFormat                        # auto-fix formatting
-./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks, buildSrc tests
-./gradlew verifyReleaseNoLog                  # builds release and fails if dex calls android.util.Log
+./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest, forbidden-pattern + banned-dependency checks, buildSrc tests
+./gradlew verifyReleaseArtifact               # builds release and checks the APK: manifest, backup rules, no Log calls, profile, signature
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
 ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR   # ~15 min; commit the output unedited
@@ -60,23 +60,26 @@ phone performance target. Phone measurements are taken manually and recorded in 
 `local.properties` (not committed) sets `sdk.dir`. If `aapt2.exe` is blocked by IT policy, see README for the
 machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
-CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseNoLog` and
+CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseArtifact` and
 `:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
 
 ## Build-enforced rules
 
 `app/build.gradle.kts` and `config/detekt/detekt.yml` fail the build on:
 - Android Lint warnings (`warningsAsErrors`).
-- Importing `android.util.Log`, Compose `Dialog`/`Popup`, Material3 `AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet`
-  outside `ui/designsystem/secure/`. Use `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet`
-  (each sets `SecureFlagPolicy.SecureOn`, since every dialog is its own window).
-- `fallbackToDestructiveMigration` anywhere. Room schemas are exported to `app/schemas/` and committed; every
+- Importing `android.util.Log`, `android.widget.Toast` (use `StoredSnackbar`), Compose `Dialog`/`Popup`, Material3
+  `AlertDialog`/`BasicAlertDialog`/`ModalBottomSheet` outside `ui/designsystem/secure/`. Use `SecureDialog`, `SecureAlertDialog`, `SecurePopup`, `SecureBottomSheet`
+  (each sets `SecureFlagPolicy.SecureOn`, since every dialog is its own window). Other
+  window-opening APIs (`DropdownMenu`, `DatePickerDialog`, ...) are banned too; add a secure wrapper first.
+- `android.enableR8.fullMode=false` in `gradle.properties`, and `fallbackToDestructiveMigration` anywhere. Room schemas are exported to `app/schemas/` and committed; every
   schema change needs an explicit migration and a `MigrationTest`.
 - Merged manifest (including dependencies) declaring `INTERNET`, missing backup exclusions, or exporting anything
   other than the launcher activity (`verify<Variant>MergedManifest`).
 
 Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic:android-database-sqlcipher`
-(use `sqlcipher-android`), anything analytics/crash-reporting/ads/network.
+(use `sqlcipher-android`), anything analytics/crash-reporting/ads/network. `:app:checkBannedDependencies` (part of
+`check`) rejects them on the release classpath, transitive ones included; the list is
+`config/security/banned-dependencies.txt`.
 
 ## Architecture
 

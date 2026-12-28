@@ -1,5 +1,3 @@
-import java.util.zip.ZipFile
-
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.compose)
@@ -32,7 +30,15 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+            // REQ-36.3: no commit info in the APK; the release tag already says which commit it is.
+            vcsInfo.include = false
         }
+    }
+
+    // REQ-36.3: the encrypted dependency list is only of use to Google Play, and Stored is not published there.
+    dependenciesInfo {
+        includeInApk = false
+        includeInBundle = false
     }
 
     compileOptions {
@@ -78,22 +84,18 @@ detekt {
     source.setFrom("src/main/java", "src/test/java", "src/sharedTest/java", "src/androidTest/java")
 }
 
-// Bans that detekt cannot express without type resolution.
 val checkForbiddenPatterns =
     tasks.register("checkForbiddenPatterns") {
         group = "verification"
-        description = "Fails on destructive Room migrations anywhere in app sources."
+        description = "Fails on destructive Room migrations and toasts in app sources, and on R8 full mode turned off."
         val sources = fileTree("src") { include("**/*.kt") }
+        val gradleProperties = rootProject.file("gradle.properties")
         val appDir = projectDir
-        inputs.files(sources)
+        inputs.files(sources, gradleProperties)
         doLast {
-            val banned = listOf("fallbackToDestructiveMigration")
             val hits =
-                sources.files.flatMap { file ->
-                    file.readLines().mapIndexedNotNull { i, line ->
-                        banned.firstOrNull { line.contains(it) }?.let { "${file.relativeTo(appDir)}:${i + 1}: $it is forbidden" }
-                    }
-                }
+                sources.files.flatMap { ForbiddenPatterns.inSource(it.relativeTo(appDir).path, it.readLines()) } +
+                    ForbiddenPatterns.inGradleProperties(gradleProperties.name, gradleProperties.readLines())
             if (hits.isNotEmpty()) throw GradleException(hits.joinToString("\n"))
         }
     }
@@ -189,6 +191,34 @@ androidComponents {
             }
         tasks.matching { it.name == "check" }.configureEach { dependsOn(verify) }
     }
+
+    // REQ-34.4: SecureWindowCoverageTest reads which functions open a window from here (spec 5 ADR-40).
+    onVariants(selector().withName("debug")) { variant ->
+        val generateSecureWindowInventory =
+            tasks.register<GenerateSecureWindowInventoryTask>("generateSecureWindowInventory") {
+                group = "verification"
+                description = "Lists the functions that open a secure window, for SecureWindowCoverageTest."
+                sources.from(fileTree("src/main/java") { include("**/*.kt") })
+            }
+        variant.androidTest?.sources?.assets?.addGeneratedSourceDirectory(
+            generateSecureWindowInventory,
+            GenerateSecureWindowInventoryTask::outputDir,
+        )
+        // An alias import or a function reference fails here, before any device is needed.
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(generateSecureWindowInventory) }
+    }
+
+    // REQ-34.3: what the release APK really contains, transitive libraries included (spec 5 ADR-39).
+    onVariants(selector().withName("release")) { variant ->
+        val checkBannedDependencies =
+            tasks.register<CheckBannedDependenciesTask>("checkBannedDependencies") {
+                group = "verification"
+                description = "Fails when a library from config/security/banned-dependencies.txt is on the release classpath."
+                rootComponent.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+                bannedList.set(rootProject.file("config/security/banned-dependencies.txt"))
+            }
+        tasks.matching { it.name == "check" }.configureEach { dependsOn(checkBannedDependencies) }
+    }
 }
 
 kotlin {
@@ -237,57 +267,22 @@ dependencies {
     androidTestImplementation(libs.room.testing)
 }
 
-/** REQ-8.4: the release APK must not call android.util.Log (checked with the SDK's dexdump). */
-abstract class VerifyNoLogCallsTask : DefaultTask() {
-    @get:InputDirectory
-    abstract val apkDir: DirectoryProperty
-
-    @get:InputFile
-    abstract val dexdump: RegularFileProperty
-
-    @get:Internal
-    abstract val workDir: DirectoryProperty
-
-    @TaskAction
-    fun verify() {
-        val apk =
-            apkDir
-                .get()
-                .asFile
-                .walk()
-                .first { it.extension == "apk" }
-        val out =
-            workDir.get().asFile.apply {
-                deleteRecursively()
-                mkdirs()
-            }
-        val logCall = Regex("""invoke-static.*Landroid/util/Log;\.(v|d|i|w|e|wtf|println):""")
-        val hits = mutableListOf<String>()
-        ZipFile(apk).use { zip ->
-            zip.entries().asSequence().filter { it.name.matches(Regex("classes\\d*\\.dex")) }.forEach { entry ->
-                val dex = File(out, entry.name)
-                zip.getInputStream(entry).use { input -> dex.outputStream().use { input.copyTo(it) } }
-                val proc = ProcessBuilder(dexdump.get().asFile.absolutePath, "-d", dex.absolutePath).redirectErrorStream(true).start()
-                proc.inputStream.bufferedReader().useLines { lines ->
-                    lines.filter { logCall.containsMatchIn(it) }.forEach { hits += it.trim() }
-                }
-                proc.waitFor()
-            }
-        }
-        if (hits.isNotEmpty()) {
-            throw GradleException(
-                "Release APK still calls android.util.Log ${hits.size} times, e.g.:\n" + hits.take(5).joinToString("\n"),
-            )
-        }
-        logger.lifecycle("No android.util.Log calls in ${apk.name}")
+// REQ-34.2, REQ-32.2, REQ-36.1: the finished APK, not the sources (spec 5 ADR-38).
+val verifyReleaseArtifact =
+    tasks.register<VerifyReleaseArtifactTask>("verifyReleaseArtifact") {
+        group = "verification"
+        description = "Checks the release APK: manifest, backup rules, Log calls, Baseline Profile and signature."
+        apkDir.set(layout.buildDirectory.dir("outputs/apk/release"))
+        releaseCertificate.from(rootProject.file("config/release/release-cert.sha256"))
+        requireSignature.set(providers.gradleProperty("stored.requireReleaseSignature").map { it.toBoolean() }.orElse(false))
+        buildTools.set(androidComponents.sdkComponents.sdkDirectory.map { it.dir("build-tools/${android.buildToolsVersion}") })
+        workDir.set(layout.buildDirectory.dir("tmp/verifyReleaseArtifact"))
+        dependsOn("assembleRelease")
     }
-}
 
-tasks.register<VerifyNoLogCallsTask>("verifyReleaseNoLog") {
+// The old name of the Log check, which is part of verifyReleaseArtifact now.
+tasks.register("verifyReleaseNoLog") {
     group = "verification"
-    val exe = if (System.getProperty("os.name").startsWith("Windows")) "dexdump.exe" else "dexdump"
-    apkDir.set(layout.buildDirectory.dir("outputs/apk/release"))
-    dexdump.set(androidComponents.sdkComponents.sdkDirectory.map { it.file("build-tools/${android.buildToolsVersion}/$exe") })
-    workDir.set(layout.buildDirectory.dir("tmp/verifyReleaseNoLog"))
-    dependsOn("assembleRelease")
+    description = "Same as verifyReleaseArtifact."
+    dependsOn(verifyReleaseArtifact)
 }

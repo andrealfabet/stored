@@ -12,3 +12,11 @@ repositories {
 dependencies {
     testImplementation(libs.junit)
 }
+
+// BannedDependenciesTest reads the project's real list, so a changed list must run the tests again.
+tasks.withType<Test>().configureEach {
+    inputs
+        .file("../config/security/banned-dependencies.txt")
+        .withPathSensitivity(PathSensitivity.NONE)
+        .withPropertyName("bannedDependencies")
+}
