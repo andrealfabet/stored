@@ -26,7 +26,8 @@ jobs:
           java-version: "21"
       - uses: gradle/actions/setup-gradle@v6
       - name: Check (ktlint, detekt, Android Lint, unit tests, merged manifest, forbidden patterns)
-        run: ./gradlew check assembleDebug --stacktrace
+        # :buildSrc:check runs the unit tests of our own Gradle tasks; the root check does not include them.
+        run: ./gradlew check assembleDebug :buildSrc:check --stacktrace
       - name: Release build has no Log calls
         run: ./gradlew verifyReleaseNoLog --stacktrace
       - name: Benchmark module builds (Macrobenchmark runs on a local emulator, ADR-48)

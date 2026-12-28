@@ -19,6 +19,9 @@ class StartupBenchmark {
     @get:Rule
     val rule = MacrobenchmarkRule()
 
+    @get:Rule
+    val upright = UprightScreen()
+
     @Test
     fun startupWithoutProfile() = startup(CompilationMode.None())
 

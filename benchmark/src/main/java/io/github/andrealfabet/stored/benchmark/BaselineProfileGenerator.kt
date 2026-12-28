@@ -25,6 +25,9 @@ class BaselineProfileGenerator {
     @get:Rule
     val animations = WindowAnimationsOff()
 
+    @get:Rule
+    val upright = UprightScreen()
+
     private val fixture = VaultFixture()
     private val ui = fixture.ui
 
@@ -52,7 +55,10 @@ class BaselineProfileGenerator {
 
     private fun scrollDownAndBack() {
         repeat(FLINGS) { ui.flingList(Direction.DOWN) }
+        // The list may still be about to leave the top, where the first entry would count as already back.
+        ui.waitGone(Screens.ENTRY, StoredUi.STEP_MILLIS)
         ui.flingTo(Screens.ENTRY, Direction.UP)
+        ui.waitStill(Screens.ENTRY)
     }
 
     private fun copyAndReveal() {

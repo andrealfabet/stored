@@ -1,12 +1,10 @@
 package io.github.andrealfabet.stored.benchmark
 
-import android.os.Build
 import androidx.benchmark.macro.BaselineProfileMode
 import androidx.benchmark.macro.CompilationMode
 import androidx.benchmark.macro.FrameTimingMetric
 import androidx.benchmark.macro.junit4.MacrobenchmarkRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.Direction
 import org.junit.Before
 import org.junit.Rule
@@ -18,13 +16,15 @@ import org.junit.runner.RunWith
  * `frameOverrunMs` at most 0 and p99 of `frameDurationCpuMs` under 16 ms (REQ-NF.6, spec 5 ADR-36).
  */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 class ScrollBenchmark {
     @get:Rule
     val rule = MacrobenchmarkRule()
 
     @get:Rule
     val animations = WindowAnimationsOff()
+
+    @get:Rule
+    val upright = UprightScreen()
 
     private val fixture = VaultFixture()
     private val ui = fixture.ui

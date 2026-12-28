@@ -1,8 +1,6 @@
 package io.github.andrealfabet.stored.benchmark
 
-import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
-import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
 import org.junit.Rule
 import org.junit.Test
@@ -10,10 +8,12 @@ import org.junit.runner.RunWith
 
 /** Task 33.2: the setup every benchmark relies on ends with the whole sample vault in the list (REQ-33.8). */
 @RunWith(AndroidJUnit4::class)
-@SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 class VaultFixtureTest {
     @get:Rule
     val animations = WindowAnimationsOff()
+
+    @get:Rule
+    val upright = UprightScreen()
 
     @Test
     fun listHoldsEverySampleEntry() {

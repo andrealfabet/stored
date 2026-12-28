@@ -1,3 +1,5 @@
+import java.time.LocalDate
+
 // Macrobenchmark and Baseline Profile generator for :app (spec 5, ADR-33). Test-only module: nothing here ships.
 plugins {
     alias(libs.plugins.android.test)
@@ -61,4 +63,27 @@ dependencies {
     implementation(libs.androidx.test.runner)
     implementation(libs.androidx.test.uiautomator)
     implementation(libs.androidx.benchmark.macro.junit4)
+}
+
+// Median, p90 and range of the last run as docs/perf/<date>-macrobenchmark.md (REQ-33.6, ADR-37). A run on another
+// device replaces the output folder, so results of several devices are copied to one folder first and passed with
+// -PbenchmarkResults=<folder>.
+tasks.register<SummarizeBenchmarksTask>("summarizeBenchmarks") {
+    group = "verification"
+    description = "Writes the benchmark results of the last run to docs/perf."
+    val folder =
+        providers.gradleProperty("benchmarkResults").map { file(it) }.orElse(
+            layout.buildDirectory
+                .dir("outputs/connected_android_test_additional_output/benchmarkRelease")
+                .map { it.asFile },
+        )
+    results.from(fileTree(folder) { include("**/*-benchmarkData.json") })
+    date.set(providers.gradleProperty("benchmarkDate").orElse(providers.provider { LocalDate.now().toString() }))
+    commit.set(
+        providers
+            .exec { commandLine("git", "rev-parse", "--short", "HEAD") }
+            .standardOutput.asText
+            .map { it.trim() },
+    )
+    notes.set(rootProject.layout.projectDirectory.dir("docs/perf"))
 }

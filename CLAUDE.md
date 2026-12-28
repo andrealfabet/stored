@@ -44,12 +44,13 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew connectedDebugAndroidTest           # instrumented tests (needs emulator/device)
 ./gradlew connectedDebugAndroidTest -Pandroid.testInstrumentationRunnerArguments.class=io.github.andrealfabet.stored.ui.StoredRootTest
 ./gradlew ktlintFormat                        # auto-fix formatting
-./gradlew check assembleDebug                 # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks
+./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest + forbidden-pattern checks, buildSrc tests
 ./gradlew verifyReleaseNoLog                  # builds release and fails if dex calls android.util.Log
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
 ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR   # ~15 min; commit the output unedited
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
+./gradlew :benchmark:summarizeBenchmarks      # last run -> docs/perf/<date>-macrobenchmark.md; -PbenchmarkResults=<folder> for copied results
 ```
 
 Run benchmarks and the Baseline Profile generator on the `Pixel_10` AVD, not the reference phone: its vendor freezer
@@ -59,7 +60,7 @@ phone performance target. Phone measurements are taken manually and recorded in 
 `local.properties` (not committed) sets `sdk.dir`. If `aapt2.exe` is blocked by IT policy, see README for the
 machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
-CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug`, `verifyReleaseNoLog` and
+CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseNoLog` and
 `:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
 
 ## Build-enforced rules

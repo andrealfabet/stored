@@ -87,11 +87,14 @@ class StoredUi(
             device.swipe(device.displayWidth - margin, y, margin, y, SWIPE_STEPS)
         }
 
-    /** Flings the list once; [direction] is where the content goes to, as in [UiObject2.fling]. */
+    /**
+     * Flings the list once; [direction] is where the content goes to, as in [UiObject2.fling]. That function itself
+     * waits 5 seconds each time for a scroll event that Compose does not send, hence the swipe at a finger's speed.
+     */
     fun flingList(direction: Direction) =
         act(STORED, { find(By.scrollable(true)) }) {
             it.setGestureMarginPercentage(LIST_MARGIN)
-            it.fling(direction)
+            it.swipe(Direction.reverse(direction), 1f, FLING_PIXELS_PER_SECOND)
         }
 
     /** Types [pin] on Stored's own keypad. */
@@ -105,6 +108,16 @@ class StoredUi(
             tapInPicker(By.pkg(PICKER).text(DOWNLOADS))
         }
         tapInPicker(By.pkg(PICKER).text(fileName))
+    }
+
+    /** Saves under [fileName] in "Downloads", in the system's "save as" picker. */
+    fun saveToDownloads(fileName: String) {
+        check(device.wait(Until.hasObject(By.pkg(PICKER)), STEP_MILLIS)) { "The file picker did not open" }
+        tapInPicker(By.pkg(PICKER).desc(SHOW_ROOTS))
+        // The folder in the drawer, not the title of the folder that is open behind it.
+        tapInPicker(By.pkg(PICKER).res("android:id/title").text(DOWNLOADS))
+        act(PICKER, { findInPicker(By.pkg(PICKER).clazz(EDIT_TEXT)) }) { it.text = fileName }
+        tapInPicker(By.pkg(PICKER).res("android:id/button1").enabled(true))
     }
 
     private fun tapInPicker(selector: BySelector) = act(PICKER, { findInPicker(selector) }) { it.click() }
@@ -147,6 +160,8 @@ class StoredUi(
         private const val EDGE_FRACTION = 6
         private const val SWIPE_STEPS = 20
         private const val LIST_MARGIN = 0.2f
+
+        private const val FLING_PIXELS_PER_SECOND = 10_000
         private const val EDIT_TEXT = "android.widget.EditText"
 
         private val STORED = Pattern.compile(Pattern.quote(TARGET_PACKAGE))

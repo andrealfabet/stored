@@ -1,5 +1,6 @@
 package io.github.andrealfabet.stored.benchmark
 
+import android.os.SystemClock
 import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
@@ -29,9 +30,24 @@ internal fun StoredUi.openEditForm() {
 internal fun StoredUi.flingTo(
     end: BySelector,
     direction: Direction,
-    maxFlings: Int = 60,
+    maxFlings: Int = 200,
 ) {
     var left = maxFlings
     while (!isShown(end) && left-- > 0) flingList(direction)
     find(end)
 }
+
+/** Waits until [selector] stops moving: a tap on a list that still glides only stops it. */
+internal fun StoredUi.waitStill(selector: BySelector) {
+    var before = find(selector).visibleBounds
+    repeat(MAX_CHECKS) {
+        SystemClock.sleep(CHECK_MILLIS)
+        val now = find(selector).visibleBounds
+        if (now == before) return
+        before = now
+    }
+    error("Still moving: $selector")
+}
+
+private const val MAX_CHECKS = 50
+private const val CHECK_MILLIS = 200L
