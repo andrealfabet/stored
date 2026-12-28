@@ -38,6 +38,13 @@ class VaultFixture(
         ui.find(By.desc(SETTINGS), UNLOCK_MILLIS)
     }
 
+    /** From the lock screen to the list of the sample vault. */
+    fun unlock() {
+        ui.find(By.text(LOCKED))
+        ui.enterPin(PIN)
+        ui.find(By.text(HISTORY_TITLE), UNLOCK_MILLIS)
+    }
+
     /** Replaces the vault with the sample file, after checking what the summary says it holds (REQ-29.1). */
     @RequiresApi(Build.VERSION_CODES.S)
     fun importSample() {
@@ -97,6 +104,9 @@ class VaultFixture(
         const val HISTORY_TITLE = "AA Riwayat panjang"
         const val ENTRIES = 1_001
         const val VERSIONS = 5_050
+
+        /** Versions of the entry [HISTORY_TITLE]. */
+        const val HISTORY_VERSIONS = 50
 
         private const val ASSET = "bench-vault.stored"
         private const val FILE_NAME = "stored-bench-vault.stored"

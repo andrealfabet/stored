@@ -2,6 +2,7 @@ package io.github.andrealfabet.stored.benchmark
 
 import androidx.test.uiautomator.By
 import androidx.test.uiautomator.BySelector
+import androidx.test.uiautomator.Direction
 import androidx.test.uiautomator.StaleObjectException
 import androidx.test.uiautomator.UiDevice
 import androidx.test.uiautomator.UiObject2
@@ -36,12 +37,15 @@ class StoredUi(
     fun findOrNull(
         selector: BySelector,
         timeoutMillis: Long,
-    ): UiObject2? = device.wait(Until.findObject(selector.pkg(TARGET_PACKAGE)), timeoutMillis)
+    ): UiObject2? = device.wait(Until.findObject(By.copy(selector).pkg(TARGET_PACKAGE)), timeoutMillis)
 
     fun waitGone(
         selector: BySelector,
         timeoutMillis: Long,
-    ) = check(device.wait(Until.gone(selector.pkg(TARGET_PACKAGE)), timeoutMillis)) { "Still on screen: $selector" }
+    ) {
+        val gone = device.wait(Until.gone(By.copy(selector).pkg(TARGET_PACKAGE)), timeoutMillis)
+        check(gone) { "Still on screen: $selector" }
+    }
 
     fun tap(selector: BySelector) = act(STORED, { find(selector) }) { it.click() }
 
@@ -62,6 +66,30 @@ class StoredUi(
         val fields = device.findObjects(By.pkg(TARGET_PACKAGE).clazz(EDIT_TEXT))
         return checkNotNull(fields.firstOrNull { it.visibleBounds == place }) { "No text field at $place" }
     }
+
+    /** Two quick taps: the first copies, the second opens "Lihat password" (ADR-12). */
+    fun doubleTap(selector: BySelector) =
+        act(STORED, { find(selector) }) {
+            val at = it.visibleCenter
+            device.click(at.x, at.y)
+            device.click(at.x, at.y)
+        }
+
+    /** Swipes the row holding [selector] to the left, which opens "Edit entri" (REQ-16.1). */
+    fun swipeLeft(selector: BySelector) =
+        act(STORED, { find(selector) }) {
+            val y = it.visibleCenter.y
+            // Away from both edges, where the system's back gesture starts.
+            val margin = device.displayWidth / EDGE_FRACTION
+            device.swipe(device.displayWidth - margin, y, margin, y, SWIPE_STEPS)
+        }
+
+    /** Flings the list once; [direction] is where the content goes to, as in [UiObject2.fling]. */
+    fun flingList(direction: Direction) =
+        act(STORED, { find(By.scrollable(true)) }) {
+            it.setGestureMarginPercentage(LIST_MARGIN)
+            it.fling(direction)
+        }
 
     /** Types [pin] on Stored's own keypad. */
     fun enterPin(pin: String) = pin.forEach { tap(By.text(it.toString())) }
@@ -113,6 +141,9 @@ class StoredUi(
         const val STEP_MILLIS = 15_000L
         const val SHORT_MILLIS = 3_000L
         private const val MAX_ATTEMPTS = 5
+        private const val EDGE_FRACTION = 6
+        private const val SWIPE_STEPS = 20
+        private const val LIST_MARGIN = 0.2f
         private const val EDIT_TEXT = "android.widget.EditText"
 
         private val STORED = Pattern.compile(Pattern.quote(TARGET_PACKAGE))

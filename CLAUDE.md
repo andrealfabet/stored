@@ -48,6 +48,7 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew verifyReleaseNoLog                  # builds release and fails if dex calls android.util.Log
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
+./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR   # ~15 min; commit the output unedited
 ./gradlew :benchmark:connectedBenchmarkReleaseAndroidTest -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR
 ```
 

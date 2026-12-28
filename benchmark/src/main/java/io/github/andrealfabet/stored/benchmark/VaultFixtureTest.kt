@@ -4,6 +4,7 @@ import android.os.Build
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import androidx.test.uiautomator.By
+import org.junit.Rule
 import org.junit.Test
 import org.junit.runner.RunWith
 
@@ -11,6 +12,9 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 @SdkSuppress(minSdkVersion = Build.VERSION_CODES.S)
 class VaultFixtureTest {
+    @get:Rule
+    val animations = WindowAnimationsOff()
+
     @Test
     fun listHoldsEverySampleEntry() {
         val fixture = VaultFixture()

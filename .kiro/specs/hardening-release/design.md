@@ -452,6 +452,9 @@ dan membuat ulang Baseline Profile.
   target REQ-NF.15 tercapai di HP; angka HP tetap diambil dengan cara ukur manual yang sudah ada di `docs/perf/`.
   Bagian 3.2, ADR-34 dan task 33.3 sampai 33.5 yang menyebut HP acuan untuk Macrobenchmark dibaca sebagai emulator.
   Dinilai ulang bila tersedia HP uji tanpa pembeku vendor.
+- **Catatan (task 33.3, 2026-12-28):** cold start berulang di emulator API 37 bisa meninggalkan window splash sistem di
+  atas Stored; PIN pad lalu membuang semua sentuhan, sesuai REQ-7.3. Skenario yang mengetuk UI memakai rule
+  `WindowAnimationsOff`, yang mematikan animasi window sistem selama test dan mengembalikannya sesudahnya.
 
 ## 10. Strategi testing
 
