@@ -39,6 +39,9 @@ class StoredUi(
         timeoutMillis: Long,
     ): UiObject2? = device.wait(Until.findObject(By.copy(selector).pkg(TARGET_PACKAGE)), timeoutMillis)
 
+    /** Whether [selector] is on Stored's screen right now. */
+    fun isShown(selector: BySelector): Boolean = device.hasObject(By.copy(selector).pkg(TARGET_PACKAGE))
+
     fun waitGone(
         selector: BySelector,
         timeoutMillis: Long,

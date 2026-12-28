@@ -1,7 +1,6 @@
 package io.github.andrealfabet.stored.benchmark
 
 import android.os.Build
-import androidx.benchmark.macro.MacrobenchmarkScope
 import androidx.benchmark.macro.junit4.BaselineProfileRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
@@ -37,61 +36,46 @@ class BaselineProfileGenerator {
     @Test
     fun startup() =
         rule.collect(packageName = TARGET_PACKAGE, includeInStartupProfile = true) {
-            startToLockScreen()
+            startToLockScreen(ui)
         }
 
     /** Unlock, scroll, copy, "Lihat password", "Edit entri" and "Riwayat versi". */
     @Test
     fun mainJourney() =
         rule.collect(packageName = TARGET_PACKAGE) {
-            startToLockScreen()
+            startToLockScreen(ui)
             fixture.unlock()
             scrollDownAndBack()
             copyAndReveal()
             editAndHistory()
         }
 
-    private fun MacrobenchmarkScope.startToLockScreen() {
-        pressHome()
-        startActivityAndWait()
-        ui.find(By.text("Stored terkunci"))
-    }
-
     private fun scrollDownAndBack() {
         repeat(FLINGS) { ui.flingList(Direction.DOWN) }
-        var left = MAX_FLINGS_BACK
-        while (ui.findOrNull(ENTRY, SETTLE_MILLIS) == null && left-- > 0) ui.flingList(Direction.UP)
-        ui.find(ENTRY)
+        ui.flingTo(Screens.ENTRY, Direction.UP)
     }
 
     private fun copyAndReveal() {
-        ui.tap(ENTRY)
-        ui.find(COPIED)
+        ui.tap(Screens.ENTRY)
+        ui.find(Screens.COPIED)
         // Past the double-tap window, so the next two taps are a double tap of their own.
-        ui.waitGone(COPIED, StoredUi.STEP_MILLIS)
-        ui.doubleTap(ENTRY)
+        ui.waitGone(Screens.COPIED, StoredUi.STEP_MILLIS)
+        ui.doubleTap(Screens.ENTRY)
         ui.press("Tutup")
         ui.waitGone(By.text("Tutup"), StoredUi.STEP_MILLIS)
     }
 
     private fun editAndHistory() {
-        ui.swipeLeft(ENTRY)
-        ui.find(By.text("Edit entri"))
-        ui.tap(By.desc(HISTORY))
-        ui.find(By.descStartsWith("Versi ${VaultFixture.HISTORY_VERSIONS}"))
-        ui.tap(BACK)
-        ui.find(By.text("Edit entri"))
-        ui.tap(BACK)
-        ui.find(ENTRY)
+        ui.openEditForm()
+        ui.tap(Screens.HISTORY_ROW)
+        ui.find(Screens.NEWEST_VERSION)
+        ui.tap(Screens.BACK)
+        ui.find(Screens.EDIT_TITLE)
+        ui.tap(Screens.BACK)
+        ui.find(Screens.ENTRY)
     }
 
     private companion object {
-        val ENTRY = By.text(VaultFixture.HISTORY_TITLE)
-        val COPIED = By.text("Disalin")
-        val BACK = By.desc("Kembali")
-        const val HISTORY = "Riwayat versi"
         const val FLINGS = 3
-        const val MAX_FLINGS_BACK = 15
-        const val SETTLE_MILLIS = 1_000L
     }
 }
