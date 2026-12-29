@@ -28,6 +28,7 @@ androidxTestCore = "1.7.0"
 ktlintPlugin = "15.0.1"
 ktlint = "2.0.0"
 detekt = "1.23.8"
+dependencyCheck = "13.1.0"
 # Checked 2026-12-23 on Google Maven (spec 5 design.md section 13).
 benchmark = "1.5.0"
 profileinstaller = "1.4.1"
@@ -84,3 +85,4 @@ ksp = { id = "com.google.devtools.ksp", version.ref = "ksp" }
 hilt = { id = "com.google.dagger.hilt.android", version.ref = "hilt" }
 ktlint = { id = "org.jlleitschuh.gradle.ktlint", version.ref = "ktlintPlugin" }
 detekt = { id = "io.gitlab.arturbosch.detekt", version.ref = "detekt" }
+dependency-check = { id = "org.owasp.dependencycheck", version.ref = "dependencyCheck" }

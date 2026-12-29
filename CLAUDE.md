@@ -46,6 +46,7 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew ktlintFormat                        # auto-fix formatting
 ./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest, forbidden-pattern + banned-dependency checks, buildSrc tests
 ./gradlew verifyReleaseArtifact               # builds release and checks the APK: manifest, backup rules, no Log calls, profile, signature
+./gradlew dependencyCheckAggregate --no-parallel --no-configuration-cache   # known vulnerabilities (docs/release.md section 6)
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
 ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR   # ~15 min; commit the output unedited

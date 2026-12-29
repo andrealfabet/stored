@@ -1,0 +1,87 @@
+name: Security
+
+# Scans for known vulnerabilities (REQ-34.8, ADR-42). Accepted findings are in config/security/.
+on:
+  pull_request:
+  push:
+    branches: [main, develop, "release/**"]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+concurrency:
+  group: security-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  dependency-review:
+    name: Dependency Review
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      # Submitting the Gradle dependency graph needs write access.
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      # Also on push, because a PR is compared with the graph of its base branch.
+      - uses: gradle/actions/dependency-submission@v6
+      - uses: actions/dependency-review-action@v5
+        if: github.event_name == 'pull_request'
+        with:
+          fail-on-severity: low
+          fail-on-scopes: runtime, development, unknown
+          retry-on-snapshot-warnings: true
+          retry-on-snapshot-warnings-timeout: 300
+
+  dependency-check:
+    name: OWASP Dependency-Check
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - name: Restore the NVD data
+        id: nvd
+        uses: actions/cache/restore@v5
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: nvd-${{ github.run_id }}
+          restore-keys: nvd-
+      - name: Scan libraries and Gradle plugins
+        env:
+          NVD_API_KEY: ${{ secrets.NVD_API_KEY }}
+        run: |
+          if [ -z "$NVD_API_KEY" ]; then
+            echo "::error::Repository secret NVD_API_KEY is missing (docs/release.md)."
+            exit 1
+          fi
+          ./gradlew dependencyCheckAggregate --no-parallel --no-configuration-cache --stacktrace
+      - name: Save the NVD data
+        # Also after findings, or every run would download all of it again.
+        if: always() && steps.nvd.outcome == 'success'
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.gradle/dependency-check-data
+          key: nvd-${{ github.run_id }}
+      - name: Upload the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: dependency-check-report
+          path: build/reports/dependency-check/
+          retention-days: 14

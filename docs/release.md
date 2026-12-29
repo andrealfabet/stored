@@ -79,6 +79,7 @@ Contoh di bawah memakai versi 1.0.0.
       cold start dan scroll diukur manual di perangkat acuan.
 - [ ] Daftar periksa TalkBack di `docs/accessibility-audit.md` diulang untuk layar yang berubah.
 - [ ] Temuan terbuka di `docs/security-audit.md` ditinjau.
+- [ ] Versi SQLite di dalam SQLCipher dicocokkan dengan daftar CVE SQLite (bagian 6).
 - [ ] Advisory diperiksa manual untuk [Gradle](https://github.com/gradle/gradle/security/advisories) dan Android Gradle
       Plugin ([catatan rilis](https://developer.android.com/build/releases/gradle-plugin)).
 - [ ] Bila ada dependensi yang berubah, metadata verifikasi diperbarui (bagian 5) dan perubahannya ditinjau.
@@ -156,16 +157,39 @@ plugin, atau Gradle, jalankan dua perintah ini berurutan. Perintah pertama menca
 artefak bertanda tangan hanya dicatat tanda tangannya.
 
 ```bash
-T="check assembleDebug assembleDebugAndroidTest :buildSrc:check assembleRelease verifyReleaseArtifact :benchmark:assemble"
+T="check assembleDebug assembleDebugAndroidTest :buildSrc:check assembleRelease verifyReleaseArtifact :benchmark:assemble dependencyCheckAggregate --no-parallel"
 ./gradlew --write-verification-metadata sha256 $T --no-configuration-cache
 ./gradlew --write-verification-metadata pgp,sha256 --export-keys $T --no-configuration-cache
 ```
 
-- Bila perintah kedua tidak menemukan kunci penerbit baru, ubah sementara `<key-servers enabled="false"/>` menjadi
-  `true`, ulangi, lalu kembalikan.
+- Bila ada penerbit baru, hapus dulu baris `<key-servers enabled="false"/>` supaya kuncinya bisa diunduh. Sesudahnya
+  tambahkan lagi baris itu tepat di bawah `<keyring-format>`, agar build hanya memakai kunci yang ada di repo.
 - Bila versi Android Gradle Plugin berubah, `aapt2` untuk Linux ditambahkan manual karena Windows hanya mengunduh versi
   Windows. Ambil checksum-nya dari
   `https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/<versi>/aapt2-<versi>-linux.jar.sha256`.
 - Tinjau diff-nya: hanya library yang memang dinaikkan yang boleh berubah. Checksum yang berubah pada versi yang sama
   berarti artefaknya diganti; jangan diterima sebelum penyebabnya jelas. Hapus entri versi lama.
 - Bila versi Gradle berubah, perbarui juga `distributionSha256Sum` dari https://gradle.org/release-checksums/.
+
+## 6. Pemindaian kerentanan
+
+`.github/workflows/security.yml` memindai library dan plugin Gradle di setiap PR, push ke branch utama, dan setiap Senin
+(REQ-34.8). Repository secret `NVD_API_KEY` wajib ada (gratis, https://nvd.nist.gov/developers/request-an-api-key).
+
+Menjalankan sendiri, dengan `NVD_API_KEY` sebagai variabel lingkungan; tanpa kunci, unduhan pertama sekitar setengah jam:
+
+```bash
+./gradlew dependencyCheckAggregate --no-parallel --no-configuration-cache
+```
+
+Laporannya di `build/reports/dependency-check/`. Bila ada temuan:
+
+1. Naikkan versi library atau plugin yang membawanya, lalu ikuti bagian 5.
+2. Bila belum ada versi perbaikan, atau alat ini salah mengenali library, tambahkan entri di
+   `config/security/dependency-check-suppressions.xml` dengan alasan dan tanggal `until`. Setiap entri
+   perlu persetujuan pemilik repo.
+3. Entri yang temuannya sudah hilang membuat pemindaian gagal, jadi hapus entri itu.
+
+Pemindai tidak bisa melihat mesin SQLite di dalam SQLCipher. Karena itu, sebelum setiap rilis dan setiap kali SQLCipher naik
+versi, cari versi SQLite-nya di catatan rilis SQLCipher, lalu cocokkan dengan https://www.sqlite.org/cves.html. SQLCipher
+4.22.0 memuat SQLite 3.55.0.
