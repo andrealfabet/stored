@@ -5,7 +5,8 @@ Perangkat acuan: Infinix X6855, Android 16 (API 36).
 
 **Status:** pemeriksaan otomatis lulus. Pemeriksaan TalkBack manual dilakukan pengguna di perangkat acuan memakai daftar
 langkah per layar; semua langkah dilaporkan sesuai. Bahasa sistem perangkat saat itu Inggris, jadi jenis elemen
-dibacakan dalam bahasa Inggris. Layar "Tentang Stored" (task 36.4) belum dicek dengan TalkBack.
+dibacakan dalam bahasa Inggris. Layar "Tentang Stored" (task 36.4) dicek menyusul pada hari yang sama, dengan
+build debug dari `develop` (`ce368ac`).
 
 **Cara membaca tabel**
 
@@ -49,7 +50,7 @@ pengecualiannya ada di `A11yExceptions.kt`.
 | 16 | Backup | "Kembali", judul, penjelasan, dua field password, peringatan, kotak centang dengan teksnya, "Pilih lokasi dan simpan" | Tidak ada | "Password backup harus berbeda dari PIN." (A1), "Backup tersimpan" | Lulus | Lulus |
 | 17 | Import | Kartu file, "Ganti", "Password backup", "Buka file"; lalu ringkasan, peringatan, "Ganti vault dengan backup" | Tidak ada | "Password salah atau file rusak." (A1), "Vault dipulihkan dari backup" | Lulus | Lulus |
 | 18 | Dialog batalkan import | Judul "Batalkan import?", penjelasan, "Kembalikan", "Batal" | Tidak ada | "Import dibatalkan" | Lulus | Lulus |
-| 19 | Tentang Stored | "Kembali", judul, versi, bagian "Lisensi pihak ketiga" sebagai judul, nama tiap lisensi sebagai judul, tiap library, "Lihat teks lisensi" dengan status diperluas atau diciutkan, teks per paragraf | Tidak ada | Status baris berubah saat dibuka atau ditutup | Lulus | Belum dicek |
+| 19 | Tentang Stored | "Kembali", judul, versi, bagian "Lisensi pihak ketiga" sebagai judul, nama tiap lisensi sebagai judul, tiap library, "Lihat teks lisensi" dengan status diperluas atau diciutkan, teks per paragraf | Tidak ada | Status baris berubah saat dibuka atau ditutup | Lulus | Lulus |
 
 ## Aturan yang harus tetap berlaku (REQ-35.4)
 

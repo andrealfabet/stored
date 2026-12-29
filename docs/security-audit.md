@@ -22,7 +22,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | T1 | Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk | Sedang | Diperbaiki |
 | T2 | Aturan backup Android tidak menyebut penyimpanan device-protected | Rendah | Diperbaiki |
 | T3 | API pembuka window lain (misalnya `DropdownMenu`) belum dilarang | Rendah | Diperbaiki |
-| T4 | Pembatalan kunci sidik jari sungguhan tidak diuji otomatis | Rendah | Test ditambahkan; cek manual belum |
+| T4 | Pembatalan kunci sidik jari sungguhan tidak diuji otomatis | Rendah | Test ditambahkan; cek manual lulus |
 
 `SecretLeakTest` dan `SecureWindowCoverageTest` tidak menemukan kebocoran atau window tanpa `FLAG_SECURE`.
 
@@ -44,7 +44,7 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | VK 32 byte acak, tidak pernah disimpan polos | `KeyHierarchyTest.vaultKeyIsNeverWrittenInTheClear`, `KeyHierarchyTest.blobCarriesCalibratedParamsAndFreshSalt`, `KeyBlobStoreTest.fileHoldsOnlyKeyMaterialFields` (J) | Terbukti | |
 | Jalur PIN: Argon2id, lalu AES-GCM, lalu kunci Keystore | `Argon2idKdfTest.rfc9106Argon2idVector`, `KeyHierarchyTest.wrongPinFailsAtInnerTag`, `KeyHierarchyTest.damagedOuterLayerIsNotAWrongPin` (J), `AndroidKeystoreKeysTest` (D) | Terbukti | |
 | Jalur biometrik: kunci terpisah, `BiometricPrompt` dengan `CryptoObject` | `KeyHierarchyTest.bioBlobDoesNotOpenThroughPinPath`, `BiometricOfferViewModelTest` (J), `LockScreenTest.fingerprintPromptOpensOnceAndUnlocks` (D) | Sebagian | Test memakai `FakeBiometricGate`; sifat kunci asli diperiksa `AndroidKeystoreKeysTest` di perangkat yang punya sidik jari |
-| Sidik jari baru membatalkan kunci, PIN tetap bekerja | `KeyHierarchyTest.newEnrollmentInvalidatesBiometric` (J), `LockScreenTest.newEnrollmentTurnsFingerprintOffAndPinStillWorks`, `AndroidKeystoreKeysTest.fingerprintKeyNeedsAuthPerUseAndDiesWithANewEnrolment` (D) | Sebagian | T4: cek manual belum dilakukan |
+| Sidik jari baru membatalkan kunci, PIN tetap bekerja | `KeyHierarchyTest.newEnrollmentInvalidatesBiometric` (J), `LockScreenTest.newEnrollmentTurnsFingerprintOffAndPinStillWorks`, `AndroidKeystoreKeysTest.fingerprintKeyNeedsAuthPerUseAndDiesWithANewEnrolment` (D) | Terbukti | T4: cek manual lulus 29 Desember 2026; diulang setiap rilis |
 | `dbKey` dan `fieldKey` dari HKDF-SHA256 | `HkdfTest.rfc5869Case1`, `HkdfTest.dbAndFieldLabelsGiveDistinct32ByteKeys` (J) | Terbukti | Kunci snapshot punya label sendiri: `HkdfTest.snapshotLabelGivesAThirdDistinctKey` |
 | Ganti PIN hanya membungkus ulang VK | `KeyHierarchyTest.changePinKeepsDbKeyAndSwapsPin`, `SessionManagerTest.changePinRewrapsWithoutTouchingTheDatabase` (J) | Terbukti | |
 | StrongBox bila ada, selain itu TEE | `AndroidKeystoreKeysTest.strongBoxRequestFallsBackToTeeWhenUnavailable` (D) | Terbukti | |
@@ -197,8 +197,9 @@ Senin.
 - **Usulan:** tambahkan test perangkat yang membaca `KeyInfo.isInvalidatedByBiometricEnrollment` dari kunci biometrik di
   perangkat yang punya sidik jari terdaftar, dan masukkan pendaftaran sidik jari ke daftar periksa rilis (36.5).
 - **Keputusan:** disetujui 29 Desember 2026. Test `fingerprintKeyNeedsAuthPerUseAndDiesWithANewEnrolment` ditambahkan
-  dan lulus di HP acuan; emulator tanpa sidik jari melewatinya. Pendaftaran sidik jari baru secara manual belum
-  dilakukan, dan perlu masuk ke daftar periksa rilis saat 36.5 dikerjakan.
+  dan lulus di HP acuan; emulator tanpa sidik jari melewatinya. Pengguna mendaftarkan sidik jari baru di
+  HP acuan pada hari yang sama: Stored menolak sidik jari dan PIN tetap membuka vault. Cek ini diulang setiap rilis
+  (`docs/release.md` bagian 2.2).
 
 ### Dicatat di tempat lain
 
