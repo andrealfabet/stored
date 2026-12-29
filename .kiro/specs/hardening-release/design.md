@@ -221,6 +221,9 @@ jadwal mingguan, dan `workflow_dispatch`:
 | `codeql` | `github/codeql-action` v4, bahasa `java-kotlin`, `build-mode: manual` (`./gradlew assembleDebug`), suite `security-extended` | SARIF berisi temuan dengan `security-severity` ≥ 7.0 (tinggi atau kritis) | REQ-34.10 |
 | `gitleaks` | `gitleaks/gitleaks-action` v3, `fetch-depth: 0` (seluruh riwayat), konfigurasi `.gitleaks.toml` | Ada rahasia yang tidak ada di allowlist | REQ-34.11 |
 
+- **Kotlin untuk CodeQL (29 Desember 2026):** CodeQL 2.27.7 mendukung Kotlin sampai 2.4.2x, sedangkan aplikasi memakai
+  2.5.0. Hanya job `codeql` yang mengompilasi kode yang sama dengan Kotlin 2.4.21. Langkah itu dihapus begitu CodeQL
+  mendukung versi di `libs.versions.toml`. Fitur bahasa khusus 2.5 akan menggagalkan job ini.
 - **Pengecualian kerentanan:** `config/security/dependency-check-suppressions.xml`. Setiap entri wajib punya komentar
   alasan dan atribut `until="YYYY-MM-DD"` (tanggal tinjau ulang); setelah tanggal itu, Dependency-Check otomatis
   menganggap pengecualian kedaluwarsa dan CI gagal lagi. Positif palsu (CPE yang salah cocok, umum di artefak AndroidX)
