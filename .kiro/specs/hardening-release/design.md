@@ -341,7 +341,7 @@ dan membuat ulang Baseline Profile.
   lisensi" yang membuka teks lengkap di layar yang sama (expand), dapat digulir.
 - **Data:** `:app:generateLicenseNotices` membaca `releaseRuntimeClasspath` yang di-resolve, mencocokkan setiap modul
   dengan `config/licenses/licenses.txt` (pola grup/nama → id lisensi), lalu menulis aset `licenses/notices.txt`
-  (format baris sederhana: id lisensi, nama library, versi). Teks lengkap ada di `config/licenses/texts/<id>.txt`
+  (`[id] Judul lisensi`, lalu satu baris `nama library` dan versinya; modul `-android`/`-jvm` dan BOM tidak diulang). Teks lengkap ada di `config/licenses/texts/<id>.txt`
   (termasuk pemberitahuan hak cipta Bouncy Castle dan SQLCipher) dan disalin ke aset. Build gagal bila ada modul
   runtime tanpa lisensi yang terdaftar, jadi dependensi baru tidak bisa lupa dicantumkan.
 - **State UI:** `Loading` (membaca aset di `Dispatchers.IO`), `Ready(version, groups)`. Tidak ada data vault di layar

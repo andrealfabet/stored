@@ -229,6 +229,17 @@ androidComponents {
         tasks.matching { it.name == "check" }.configureEach { dependsOn(generateSecureWindowInventory) }
     }
 
+    // REQ-36.6: the libraries of each variant and their licences, as assets for "Tentang Stored" (ADR-47).
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val generate =
+            tasks.register<GenerateLicenseNoticesTask>("generate${name}LicenseNotices") {
+                rootComponent.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+                licenses.set(rootProject.layout.projectDirectory.dir("config/licenses"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(generate) { it.outputDir }
+    }
+
     // REQ-34.3: what the release APK really contains, transitive libraries included (spec 5 ADR-39).
     onVariants(selector().withName("release")) { variant ->
         val checkBannedDependencies =
@@ -301,6 +312,12 @@ val verifyReleaseArtifact =
         workDir.set(layout.buildDirectory.dir("tmp/verifyReleaseArtifact"))
         dependsOn("assembleRelease")
     }
+
+tasks.register("generateLicenseNotices") {
+    group = "build"
+    description = "Writes the third-party licences of the release APK; fails for a library without a known licence."
+    dependsOn("generateReleaseLicenseNotices")
+}
 
 // The old name of the Log check, which is part of verifyReleaseArtifact now.
 tasks.register("verifyReleaseNoLog") {

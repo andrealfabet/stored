@@ -19,4 +19,9 @@ tasks.withType<Test>().configureEach {
         .file("../config/security/banned-dependencies.txt")
         .withPathSensitivity(PathSensitivity.NONE)
         .withPropertyName("bannedDependencies")
+    // LicenseNoticesTest reads the real licence list and its texts.
+    inputs
+        .dir("../config/licenses")
+        .withPathSensitivity(PathSensitivity.RELATIVE)
+        .withPropertyName("licenses")
 }

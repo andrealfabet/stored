@@ -79,7 +79,8 @@ CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:ch
 Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic:android-database-sqlcipher`
 (use `sqlcipher-android`), anything analytics/crash-reporting/ads/network. `:app:checkBannedDependencies` (part of
 `check`) rejects them on the release classpath, transitive ones included; the list is
-`config/security/banned-dependencies.txt`.
+`config/security/banned-dependencies.txt`. Every library, transitive ones included, also needs its licence in
+`config/licenses/licenses.txt`, or `:app:generateLicenseNotices` fails the build (shown in "Tentang Stored").
 
 ## Architecture
 
