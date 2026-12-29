@@ -6,8 +6,8 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
 import androidx.compose.ui.platform.LocalView
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import org.junit.Assert.assertNotEquals
 import org.junit.Rule
@@ -18,7 +18,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class SecureWindowsTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private var flags: Int? = null
 

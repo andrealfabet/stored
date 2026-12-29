@@ -10,7 +10,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.isDialog
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -21,6 +20,7 @@ import androidx.lifecycle.LifecycleRegistry
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
 import org.junit.Assert.assertEquals
@@ -34,7 +34,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class RevealPasswordDialogTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = storedAndroidComposeRule<ComponentActivity>()
 
     private val row =
         EntryListRow("1", "GitHub", "dev.budi · github.com", username = "dev.budi", initial = "G", tint = 2)

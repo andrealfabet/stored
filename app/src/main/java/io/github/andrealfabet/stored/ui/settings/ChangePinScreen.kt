@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -31,6 +32,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.FillOrScrollColumn
 import io.github.andrealfabet.stored.ui.designsystem.PinDots
 import io.github.andrealfabet.stored.ui.designsystem.PinKeypad
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
@@ -75,7 +77,7 @@ fun ChangePinScreen(
         Row(Modifier.height(64.dp).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
             StoredIconButton(StoredIcons.Back, stringResource(R.string.action_back), onBack, tint = c.ink)
         }
-        Column(Modifier.weight(1f).padding(horizontal = 24.dp)) {
+        FillOrScrollColumn(Modifier.weight(1f), contentPadding = PaddingValues(horizontal = 24.dp)) {
             Text(stringResource(title), style = t.display, color = c.ink, modifier = Modifier.semantics { heading() })
             Spacer(Modifier.height(8.dp))
             Text(stringResource(body), style = t.body, color = c.ink2)

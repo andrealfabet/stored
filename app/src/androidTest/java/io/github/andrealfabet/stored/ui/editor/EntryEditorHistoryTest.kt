@@ -4,7 +4,6 @@ import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.semantics.getOrNull
 import androidx.compose.ui.test.assertHasClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -14,6 +13,7 @@ import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.FakeEntryVersions
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -26,7 +26,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EntryEditorHistoryTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val store = FakeEntryVersions()
     private val opened = mutableListOf<String>()

@@ -4,20 +4,25 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.semantics.SemanticsProperties
 import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
+import androidx.compose.ui.test.assertHeightIsAtLeast
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.isNotSelected
 import androidx.compose.ui.test.isSelected
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToKey
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.unit.dp
 import androidx.lifecycle.viewmodel.compose.viewModel
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.data.InMemoryListPrefs
@@ -25,6 +30,7 @@ import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -37,7 +43,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EntryListSortTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val rows =
         MutableStateFlow(
@@ -104,6 +110,16 @@ class EntryListSortTest {
         listOf("Z–A", "Terakhir diubah", "Manual").forEach { option(it).assert(isNotSelected()) }
         compose.onNodeWithText("Atur sendiri: tekan lama, lalu seret").assertExists()
         compose.onNodeWithText("Pilihan ini diingat. Urutan manual ikut tersimpan di backup.").assertExists()
+    }
+
+    /** Accessibility reports the chip as lower than it is here; see A11yExceptions. */
+    @Test
+    fun chipTakesTapsOnItsLowerEdgeOverAScrolledList() {
+        rows.value = (1..60).map { projection("id-$it", "Entri %02d".format(it), sortIndex = 0, changedAt = 0) }
+        show()
+        compose.onNodeWithTag(ENTRY_LIST_TAG).performScrollToKey("id-60")
+        chip("A–Z").assertHeightIsAtLeast(48.dp).performTouchInput { click(bottomCenter - Offset(0f, 2f)) }
+        compose.onNodeWithTag(SORT_SHEET_TAG).assertExists()
     }
 
     @Test

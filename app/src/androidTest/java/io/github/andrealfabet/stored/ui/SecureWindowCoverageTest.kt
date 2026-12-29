@@ -9,13 +9,13 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealfabet.stored.MainActivity
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.data.FakeEntryVersions
 import io.github.andrealfabet.stored.domain.SortMode
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.editor.EntryEditorScreen
 import io.github.andrealfabet.stored.ui.editor.EntryEditorViewModel
@@ -42,7 +42,7 @@ import java.lang.reflect.Proxy
 @RunWith(AndroidJUnit4::class)
 class SecureWindowCoverageTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = storedAndroidComposeRule<MainActivity>()
 
     /** A private dialog is shown through the screen that owns it. */
     private val catalogue: Map<String, @Composable () -> Unit> =

@@ -125,6 +125,8 @@ entry titles in logs, toasts or notifications. PIN pad and destructive confirmat
 
 - `src/test`: JVM unit tests (crypto known-answer vectors, tamper rejection, limiter/session logic with fake clocks).
 - `src/androidTest`: Room + SQLCipher, migrations, Keystore, `FLAG_SECURE` on windows, Compose UI tests.
+- Compose UI tests use `storedComposeRule()` / `storedAndroidComposeRule<A>()` (`ui/a11y/`), never Compose's own rules:
+  they fail on accessibility findings (API 34+). Accepted findings go in `A11yExceptions.kt` only, with a reason.
 - `src/sharedTest`: fakes and interface contracts compiled into both test source sets (e.g. `FakeKeystoreKeys`,
   `FakeEntryVersions`, `TestVault`). Check here before writing a fake; put new ones here when both test kinds need them.
 

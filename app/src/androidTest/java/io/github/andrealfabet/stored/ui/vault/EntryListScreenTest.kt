@@ -14,7 +14,6 @@ import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
@@ -37,6 +36,7 @@ import io.github.andrealfabet.stored.domain.CopyResult
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -50,7 +50,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EntryListScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val rows = MutableStateFlow(emptyList<EntryRowProjection>())
     private var adds = 0

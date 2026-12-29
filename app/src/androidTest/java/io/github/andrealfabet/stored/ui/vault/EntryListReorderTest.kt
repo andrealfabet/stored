@@ -12,7 +12,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.hasTestTag
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onChildren
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -25,6 +24,7 @@ import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealfabet.stored.data.InMemoryListPrefs
 import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.SortMode
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
@@ -36,7 +36,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EntryListReorderTest {
     @get:Rule
-    val compose = createAndroidComposeRule<ComponentActivity>()
+    val compose = storedAndroidComposeRule<ComponentActivity>()
 
     private val rows =
         MutableStateFlow(

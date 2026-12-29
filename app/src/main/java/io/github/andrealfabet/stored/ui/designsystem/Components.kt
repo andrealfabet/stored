@@ -280,6 +280,8 @@ fun WarningNote(
             modifier
                 .clip(StoredTheme.shapes.medium)
                 .background(background)
+                // A failure appears after an action, away from the focus, so TalkBack has to say it (REQ-35.3).
+                .semantics { if (tone == NoteTone.Danger) liveRegion = LiveRegionMode.Polite }
                 .padding(horizontal = StoredSpacing.m, vertical = 14.dp),
         horizontalArrangement = Arrangement.spacedBy(StoredSpacing.s),
     ) {

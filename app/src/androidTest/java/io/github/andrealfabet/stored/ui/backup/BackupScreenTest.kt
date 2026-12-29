@@ -17,7 +17,6 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +30,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import io.github.andrealfabet.stored.domain.ExportResult
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.CompletableDeferred
 import org.junit.Assert.assertEquals
@@ -44,7 +44,7 @@ import java.time.LocalDate
 @RunWith(AndroidJUnit4::class)
 class BackupScreenTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val events = mutableListOf<String>()
     private val exports = mutableListOf<Pair<String, String>>()

@@ -5,6 +5,7 @@ import androidx.compose.foundation.gestures.scrollBy
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.lazy.LazyListItemInfo
@@ -185,7 +186,7 @@ internal fun ReorderHint(modifier: Modifier) {
     Row(
         modifier
             .padding(bottom = 28.dp)
-            .height(40.dp)
+            .heightIn(min = 40.dp)
             .clip(RoundedCornerShape(20.dp))
             .background(c.ink)
             .padding(horizontal = 16.dp),

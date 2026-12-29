@@ -3,14 +3,13 @@ package io.github.andrealfabet.stored.ui.onboarding
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
 import androidx.compose.material3.CircularProgressIndicator
@@ -26,6 +25,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.FillOrScrollColumn
 import io.github.andrealfabet.stored.ui.designsystem.PinDots
 import io.github.andrealfabet.stored.ui.designsystem.PinKeypad
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
@@ -42,12 +42,12 @@ fun CreatePinScreen(
     val c = StoredTheme.colors
     val t = StoredTheme.typography
     val confirming = state.step == CreatePinUiState.Step.Confirm
-    Column(
+    FillOrScrollColumn(
         Modifier
             .fillMaxSize()
             .background(c.background)
-            .safeDrawingPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp),
+            .safeDrawingPadding(),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp),
     ) {
         Text(stringResource(R.string.onboarding_step_1).uppercase(), style = t.label, color = c.ink3)
         Spacer(Modifier.height(8.dp))

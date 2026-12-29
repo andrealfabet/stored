@@ -5,11 +5,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
 import androidx.compose.foundation.layout.size
@@ -26,6 +28,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.FillOrScrollColumn
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
@@ -47,11 +50,9 @@ fun EmptyVaultScreen(
             .safeDrawingPadding(),
     ) {
         VaultHeader(onSettings)
-        Column(
-            Modifier
-                .weight(1f)
-                .fillMaxWidth()
-                .padding(start = 32.dp, end = 32.dp, bottom = 96.dp),
+        FillOrScrollColumn(
+            Modifier.weight(1f).fillMaxWidth(),
+            contentPadding = PaddingValues(start = 32.dp, end = 32.dp, bottom = 96.dp),
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.CenterHorizontally,
         ) {
@@ -92,7 +93,7 @@ internal fun VaultHeader(onSettings: () -> Unit) {
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .padding(start = 16.dp, end = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

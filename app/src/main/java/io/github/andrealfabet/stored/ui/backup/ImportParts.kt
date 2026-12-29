@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -137,11 +138,12 @@ private fun SummaryRow(
 ) {
     val c = StoredTheme.colors
     Box(Modifier.fillMaxWidth().height(1.dp).background(c.line))
-    Row(
+    // The value goes under the label when a large font size leaves no room beside it (REQ-35.2).
+    FlowRow(
         Modifier.fillMaxWidth().padding(vertical = StoredSpacing.s),
-        horizontalArrangement = Arrangement.spacedBy(StoredSpacing.s),
+        horizontalArrangement = Arrangement.SpaceBetween,
     ) {
-        Text(label, style = StoredTheme.typography.body, color = c.ink2, modifier = Modifier.weight(1f))
+        Text(label, style = StoredTheme.typography.body, color = c.ink2)
         Text(value, style = StoredTheme.typography.bodyStrong, color = c.ink)
     }
 }

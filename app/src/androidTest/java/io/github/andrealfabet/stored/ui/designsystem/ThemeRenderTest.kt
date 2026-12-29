@@ -2,11 +2,11 @@ package io.github.andrealfabet.stored.ui.designsystem
 
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.test.captureToImage
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.unit.TextUnit
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -20,7 +20,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class ThemeRenderTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     @Test
     fun paletteSwatchesRenderTokenColors() {

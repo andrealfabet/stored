@@ -129,7 +129,7 @@ private fun CardHeader(item: HistoryItem) {
         if (item.current) {
             Box(
                 Modifier
-                    .height(24.dp)
+                    .heightIn(min = 24.dp)
                     .clip(CircleShape)
                     .background(c.amber)
                     .padding(horizontal = 10.dp),
@@ -165,7 +165,7 @@ private fun RestoreButton(
     ) {
         Box(
             Modifier
-                .height(40.dp)
+                .heightIn(min = 40.dp)
                 .clip(StoredTheme.shapes.small)
                 .background(if (enabled) Color.Transparent else c.field)
                 .border(1.5.dp, if (enabled) c.outline else Color.Transparent, StoredTheme.shapes.small)
@@ -190,7 +190,7 @@ private fun MarkerChip(
     val c = StoredTheme.colors
     Box(
         Modifier
-            .height(26.dp)
+            .heightIn(min = 26.dp)
             .clip(CircleShape)
             .background(if (danger) c.dangerTint else c.field)
             .padding(horizontal = 10.dp),

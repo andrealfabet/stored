@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -42,6 +41,7 @@ import io.github.andrealfabet.stored.ui.designsystem.secure.SecureBottomSheet
 
 /** Test tag of the "Urutkan daftar" sheet's content. */
 const val SORT_SHEET_TAG = "sort_sheet"
+const val SORT_CHIP_TAG = "sort_chip"
 
 /** Label, note and icon of each order in the sheet (ui-17). */
 private class SortLook(
@@ -75,12 +75,13 @@ internal fun SortChip(
             .heightIn(min = 48.dp)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label }
+            .testTag(SORT_CHIP_TAG),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(
             Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .clip(shape)
                 .background(c.surface)
                 .border(1.dp, c.line, shape)

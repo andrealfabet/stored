@@ -1,20 +1,19 @@
 package io.github.andrealfabet.stored.ui.vault
 
-import android.app.Activity
-import android.content.Context
-import android.content.ContextWrapper
-import android.view.WindowManager
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -31,7 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -48,6 +47,7 @@ import io.github.andrealfabet.stored.ui.designsystem.ButtonVariant
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.designsystem.scrollIfTaller
 import io.github.andrealfabet.stored.ui.designsystem.secure.SecureDialog
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
@@ -59,6 +59,10 @@ const val REVEAL_TAG = "reveal_password"
 
 private const val MILLIS_PER_SECOND = 1_000L
 private const val SECONDS_PER_MINUTE = 60
+private const val STACK_BUTTONS_ABOVE = 1.3f
+
+/** A 22 dp cell for a 28 sp character. */
+private const val CELL_WIDTH_RATIO = 22f / 28f
 
 /**
  * "Lihat password" popup (ui-15, REQ-15) in a [SecureDialog] (FLAG_SECURE, REQ-15.7).
@@ -129,6 +133,7 @@ private fun RevealCard(
             .fillMaxWidth()
             .clip(RoundedCornerShape(28.dp))
             .background(c.surface)
+            .scrollIfTaller(rememberScrollState())
             .padding(start = 20.dp, end = 20.dp, top = 24.dp, bottom = 20.dp)
             .testTag(REVEAL_TAG),
         verticalArrangement = Arrangement.spacedBy(20.dp),
@@ -137,20 +142,31 @@ private fun RevealCard(
         PasswordGroups(password)
         Legend()
         Countdown(secondsLeft)
+        RevealButtons(onCopy, onClose)
+    }
+}
+
+/** Side by side, or one under the other when a large font size leaves no room for the words (REQ-35.2). */
+@Composable
+private fun RevealButtons(
+    onCopy: () -> Unit,
+    onClose: () -> Unit,
+) {
+    val copy: @Composable (Modifier) -> Unit = {
+        StoredButton(stringResource(R.string.reveal_copy), onCopy, it, ButtonVariant.Secondary, icon = StoredIcons.Copy)
+    }
+    val close: @Composable (Modifier) -> Unit = {
+        StoredButton(stringResource(R.string.reveal_close), onClose, it, ButtonVariant.Dark)
+    }
+    if (LocalDensity.current.fontScale > STACK_BUTTONS_ABOVE) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            copy(Modifier.fillMaxWidth())
+            close(Modifier.fillMaxWidth())
+        }
+    } else {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            StoredButton(
-                text = stringResource(R.string.reveal_copy),
-                onClick = onCopy,
-                variant = ButtonVariant.Secondary,
-                icon = StoredIcons.Copy,
-                modifier = Modifier.weight(1f),
-            )
-            StoredButton(
-                text = stringResource(R.string.reveal_close),
-                onClick = onClose,
-                variant = ButtonVariant.Dark,
-                modifier = Modifier.weight(1f),
-            )
+            copy(Modifier.weight(1f))
+            close(Modifier.weight(1f))
         }
     }
 }
@@ -213,8 +229,11 @@ private fun PasswordGroups(password: CharArray) {
 private fun CharCell(char: Char) {
     val charClass = charClassOf(char)
     val color = colorOf(charClass)
-    Column(Modifier.width(22.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(char.toString(), style = StoredTheme.typography.passwordChar, color = color)
+    // 22 dp at the normal font size, growing with it. Some phones have a monospace font with a wider W and m.
+    val style = StoredTheme.typography.passwordChar
+    val width = with(LocalDensity.current) { style.fontSize.toDp() } * CELL_WIDTH_RATIO
+    Column(Modifier.width(IntrinsicSize.Max).widthIn(min = width), horizontalAlignment = Alignment.CenterHorizontally) {
+        Text(char.toString(), style = style, color = color)
         // Upper case is underlined, so the classes differ by more than colour (REQ-15.3).
         val underline = if (charClass == CharClass.Upper) color else Color.Transparent
         Box(
@@ -302,20 +321,3 @@ private fun Countdown(secondsLeft: Int) {
         }
     }
 }
-
-/** FLAG_KEEP_SCREEN_ON on the Activity's window while composed (REQ-15.6). */
-@Composable
-private fun KeepScreenOn() {
-    val window = LocalContext.current.findActivity()?.window ?: return
-    DisposableEffect(window) {
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        onDispose { window.clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON) }
-    }
-}
-
-private tailrec fun Context.findActivity(): Activity? =
-    when (this) {
-        is Activity -> this
-        is ContextWrapper -> baseContext.findActivity()
-        else -> null
-    }

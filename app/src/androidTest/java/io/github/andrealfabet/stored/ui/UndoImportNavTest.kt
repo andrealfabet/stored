@@ -1,7 +1,6 @@
 package io.github.andrealfabet.stored.ui
 
 import android.content.Context
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +20,7 @@ import io.github.andrealfabet.stored.domain.Snapshots
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.security.FakeBiometricGate
 import io.github.andrealfabet.stored.security.TestVault
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.editor.formatChangedAt
 import io.github.andrealfabet.stored.ui.settings.UNDO_IMPORT_CONFIRM_TAG
@@ -47,7 +47,7 @@ class UndoImportNavTest {
     val tmp = TemporaryFolder()
 
     @get:Rule(order = 1)
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val context: Context = ApplicationProvider.getApplicationContext()
     private lateinit var open: OpenDatabase

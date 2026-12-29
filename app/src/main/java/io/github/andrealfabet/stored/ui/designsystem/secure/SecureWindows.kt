@@ -1,5 +1,7 @@
 package io.github.andrealfabet.stored.ui.designsystem.secure
 
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ModalBottomSheet
@@ -16,6 +18,7 @@ import androidx.compose.ui.window.Popup
 import androidx.compose.ui.window.PopupProperties
 import androidx.compose.ui.window.SecureFlagPolicy
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.designsystem.scrollIfTaller
 
 /*
  * Every Dialog, Popup and bottom sheet opens a window of its own, so the Activity's FLAG_SECURE does not
@@ -61,7 +64,8 @@ fun SecureAlertDialog(
         dismissButton = dismissButton,
         icon = icon,
         title = title,
-        text = text,
+        // A long message at a large font size scrolls; the buttons stay on screen (REQ-35.2).
+        text = text?.let { { Box(Modifier.scrollIfTaller(rememberScrollState())) { it() } } },
         shape = StoredTheme.shapes.large,
         containerColor = StoredTheme.colors.surface,
         titleContentColor = StoredTheme.colors.ink,
@@ -102,5 +106,5 @@ fun SecureBottomSheet(
         containerColor = StoredTheme.colors.surface,
         contentColor = StoredTheme.colors.ink,
         properties = ModalBottomSheetProperties(securePolicy = SecureFlagPolicy.SecureOn),
-    ) { content() }
+    ) { Box(Modifier.scrollIfTaller(rememberScrollState())) { content() } }
 }
