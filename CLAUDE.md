@@ -62,6 +62,7 @@ machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
 CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseArtifact` and
 `:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
+A `vX.Y.Z` tag on `main` runs `release.yml`, which signs the APK and leaves a draft GitHub Release (`docs/release.md`).
 
 ## Build-enforced rules
 

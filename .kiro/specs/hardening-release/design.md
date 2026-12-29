@@ -313,8 +313,9 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 `.github/workflows/release.yml`, dipicu `push` tag `v*`:
 
-1. Cek pola tag dan bahwa commit tag ada di `origin/main`.
-2. Job memakai GitHub Environment `release` dengan reviewer wajib = pemilik repo (usulan D2), jadi secret kunci hanya
+1. Job `verify-tag`, tanpa secret: cek pola tag dan bahwa commit tag ada di `origin/main`, jadi tag yang salah tidak
+   pernah meminta persetujuan.
+2. Job `release` memakai GitHub Environment `release` dengan reviewer wajib = pemilik repo (usulan D2), jadi secret kunci hanya
    terbuka setelah disetujui manual.
 3. Keystore dari secret `STORED_KEYSTORE_B64` didekode ke `$RUNNER_TEMP`, password dari secret lain.
 4. `./gradlew check assembleRelease verifyReleaseArtifact -Pstored.version=X.Y.Z -Pstored.requireReleaseSignature=true`.

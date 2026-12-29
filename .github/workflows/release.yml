@@ -1,0 +1,115 @@
+name: Release
+
+# Builds, signs and checks the APK of a version tag, then leaves a draft release for the owner to publish
+# (docs/release.md, ADR-45, ADR-46).
+on:
+  push:
+    tags: ["v*"]
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  verify-tag:
+    name: Tag is vX.Y.Z and on main
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - name: Check the tag
+        id: tag
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          if ! [[ "$TAG" =~ ^v(0|[1-9][0-9]*)\.(0|[1-9][0-9]?)\.(0|[1-9][0-9]?)$ ]]; then
+            echo "::error::Tag '$TAG' is not vX.Y.Z (minor and patch below 100)."
+            exit 1
+          fi
+          git fetch --no-tags origin +refs/heads/main:refs/remotes/origin/main
+          if ! git merge-base --is-ancestor HEAD origin/main; then
+            echo "::error::The commit of tag '$TAG' is not on main."
+            exit 1
+          fi
+          echo "version=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  release:
+    name: Signed APK and draft release
+    needs: verify-tag
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    # The signing secrets open only after the owner approves this environment.
+    environment: release
+    permissions:
+      contents: write
+    env:
+      VERSION: ${{ needs.verify-tag.outputs.version }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+        with:
+          # A release never builds from a cache that another workflow run wrote.
+          cache-disabled: true
+      - name: Signing key
+        env:
+          KEYSTORE_B64: ${{ secrets.STORED_KEYSTORE_B64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.STORED_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.STORED_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.STORED_KEY_PASSWORD }}
+        run: |
+          missing=()
+          [ -n "$KEYSTORE_B64" ] || missing+=(STORED_KEYSTORE_B64)
+          [ -n "$KEYSTORE_PASSWORD" ] || missing+=(STORED_KEYSTORE_PASSWORD)
+          [ -n "$KEY_ALIAS" ] || missing+=(STORED_KEY_ALIAS)
+          [ -n "$KEY_PASSWORD" ] || missing+=(STORED_KEY_PASSWORD)
+          if [ ${#missing[@]} -gt 0 ]; then
+            echo "::error::Missing secrets in environment 'release': ${missing[*]} (docs/release.md)."
+            exit 1
+          fi
+          umask 077
+          printf '%s' "$KEYSTORE_B64" | base64 --decode > "$RUNNER_TEMP/release.p12"
+      - name: Check, build and verify the release
+        env:
+          STORED_KEYSTORE_PASSWORD: ${{ secrets.STORED_KEYSTORE_PASSWORD }}
+          STORED_KEY_ALIAS: ${{ secrets.STORED_KEY_ALIAS }}
+          STORED_KEY_PASSWORD: ${{ secrets.STORED_KEY_PASSWORD }}
+        run: |
+          export STORED_KEYSTORE_FILE="$RUNNER_TEMP/release.p12"
+          ./gradlew check :buildSrc:check assembleRelease verifyReleaseArtifact --no-configuration-cache \
+            "-Pstored.version=$VERSION" -Pstored.requireReleaseSignature=true --stacktrace
+      - name: Delete the signing key
+        if: always()
+        run: rm -f "$RUNNER_TEMP/release.p12"
+      - name: Name the files and hash the APK
+        run: |
+          mkdir dist
+          cp app/build/outputs/apk/release/app-release.apk "dist/stored-$VERSION.apk"
+          cp app/build/outputs/mapping/release/mapping.txt "dist/mapping-$VERSION.txt"
+          cd dist
+          sha256sum "stored-$VERSION.apk" | tee "stored-$VERSION.apk.sha256"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: mapping-${{ needs.verify-tag.outputs.version }}
+          path: dist/mapping-*.txt
+          if-no-files-found: error
+          retention-days: 90
+      - name: Draft release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "v$VERSION" --draft --verify-tag --title "Stored $VERSION" --generate-notes \
+            "dist/stored-$VERSION.apk" "dist/stored-$VERSION.apk.sha256" "dist/mapping-$VERSION.txt"
