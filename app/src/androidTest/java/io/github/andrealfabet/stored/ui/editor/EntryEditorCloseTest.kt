@@ -4,7 +4,6 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -20,6 +19,7 @@ import io.github.andrealfabet.stored.data.EntryFields
 import io.github.andrealfabet.stored.data.FakeEntryVersions
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
 import kotlinx.coroutines.runBlocking
@@ -33,7 +33,7 @@ import org.junit.runner.RunWith
 @RunWith(AndroidJUnit4::class)
 class EntryEditorCloseTest {
     @get:Rule
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private val store = FakeEntryVersions()
     private val exits = mutableListOf<EditorExit>()

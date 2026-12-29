@@ -29,6 +29,7 @@ import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.hideFromAccessibility
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -50,7 +51,7 @@ fun StoredFormTextField(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = StoredTheme.typography.fieldLabel, color = StoredTheme.colors.ink2)
+        FieldLabel(label)
         NoPersonalizedLearning {
             BasicTextField(
                 state = state,
@@ -90,7 +91,7 @@ fun StoredSecureTextField(
     // Read in composition, so the bullets follow every edit.
     val masked = if (visible) null else AnnotatedString(BULLET.repeat(state.text.length))
     Column(modifier, verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        Text(label, style = StoredTheme.typography.fieldLabel, color = StoredTheme.colors.ink2)
+        FieldLabel(label)
         NoPersonalizedLearning {
             BasicSecureTextField(
                 state = state,
@@ -122,6 +123,17 @@ fun StoredSecureTextField(
             }
         }
     }
+}
+
+/** The visible label. The field says it itself, so TalkBack would otherwise stop here first and read it twice. */
+@Composable
+private fun FieldLabel(label: String) {
+    Text(
+        label,
+        style = StoredTheme.typography.fieldLabel,
+        color = StoredTheme.colors.ink2,
+        modifier = Modifier.semantics { hideFromAccessibility() },
+    )
 }
 
 @Composable

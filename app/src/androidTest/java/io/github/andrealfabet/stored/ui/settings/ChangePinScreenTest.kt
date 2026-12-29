@@ -1,7 +1,6 @@
 package io.github.andrealfabet.stored.ui.settings
 
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -11,6 +10,7 @@ import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.security.TestVault
 import io.github.andrealfabet.stored.security.UnlockResult
+import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -27,7 +27,7 @@ class ChangePinScreenTest {
     val tmp = TemporaryFolder()
 
     @get:Rule(order = 1)
-    val compose = createComposeRule()
+    val compose = storedComposeRule()
 
     private lateinit var vault: TestVault
     private var finished = 0

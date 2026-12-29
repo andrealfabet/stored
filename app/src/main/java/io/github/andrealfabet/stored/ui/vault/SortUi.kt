@@ -42,6 +42,7 @@ import io.github.andrealfabet.stored.ui.designsystem.secure.SecureBottomSheet
 
 /** Test tag of the "Urutkan daftar" sheet's content. */
 const val SORT_SHEET_TAG = "sort_sheet"
+const val SORT_CHIP_TAG = "sort_chip"
 
 /** Label, note and icon of each order in the sheet (ui-17). */
 private class SortLook(
@@ -75,7 +76,8 @@ internal fun SortChip(
             .heightIn(min = 48.dp)
             .clip(shape)
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label },
+            .semantics { contentDescription = label }
+            .testTag(SORT_CHIP_TAG),
         contentAlignment = Alignment.CenterStart,
     ) {
         Row(

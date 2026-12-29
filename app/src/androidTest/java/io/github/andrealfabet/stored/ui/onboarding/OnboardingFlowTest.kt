@@ -1,7 +1,6 @@
 package io.github.andrealfabet.stored.ui.onboarding
 
 import androidx.compose.runtime.getValue
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
@@ -24,6 +23,7 @@ import io.github.andrealfabet.stored.security.UnlockResult
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.VaultNavHost
 import io.github.andrealfabet.stored.ui.VaultServices
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.editor.EDITOR_CONFIRM_TAG
 import io.github.andrealfabet.stored.ui.editor.EDITOR_SAVE_TAG
@@ -50,7 +50,7 @@ class OnboardingFlowTest {
     val tmp = TemporaryFolder()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<FragmentActivity>()
+    val compose = storedAndroidComposeRule<FragmentActivity>()
 
     private lateinit var vault: TestVault
     private val gate = FakeBiometricGate()

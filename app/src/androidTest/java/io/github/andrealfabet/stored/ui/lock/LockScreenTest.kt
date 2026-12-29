@@ -6,7 +6,6 @@ import androidx.compose.ui.test.SemanticsMatcher
 import androidx.compose.ui.test.assert
 import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onAllNodesWithTag
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithTag
@@ -21,6 +20,7 @@ import io.github.andrealfabet.stored.security.FakeBiometricGate
 import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.security.TestVault
 import io.github.andrealfabet.stored.security.UnlockResult
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
@@ -41,7 +41,7 @@ class LockScreenTest {
     val tmp = TemporaryFolder()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<FragmentActivity>()
+    val compose = storedAndroidComposeRule<FragmentActivity>()
 
     private val gate = FakeBiometricGate()
 

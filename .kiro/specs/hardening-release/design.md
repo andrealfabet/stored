@@ -249,6 +249,11 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
   lalu memanggil `enableAccessibilityChecks()`. Semua Compose UI test yang ada dipindah ke helper ini, jadi setiap aksi
   (`performClick`, dan seterusnya) ikut menjalankan pemeriksaan ATF: ukuran target sentuh, label, kontras, elemen bisa
   diklik tanpa peran (REQ-35.1).
+- Yang perlu ditambahkan di atas library (35.1): pemeriksaannya hanya jalan di API 34 ke atas dan hanya sebelum aksi,
+  jadi helper memeriksa sekali lagi di akhir setiap test yang lulus; elemen bisa diklik tanpa peran tidak dicari ATF,
+  jadi diperiksa sendiri dari semantics Compose; kontras dibaca ATF dari gambar layar dan hanya menghasilkan
+  peringatan, jadi peringatan kontras ikut menggagalkan test. `StoredA11yValidatorTest` membuktikan keempat jenis temuan
+  benar-benar gagal. Warna teks di field tidak terbaca dari gambar, jadi diuji `StoredColorsContrastTest`.
 - Pengecualian hanya di satu file, `A11yExceptions.kt`, lewat `setSuppressingResultMatcher` dengan matcher sempit per
   elemen (tag test + jenis pemeriksaan) dan komentar alasan yang merujuk keputusan desain. Tidak ada pemeriksaan yang
   dimatikan global.

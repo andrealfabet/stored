@@ -4,7 +4,6 @@ import androidx.compose.ui.test.assertHasNoClickAction
 import androidx.compose.ui.test.assertHeightIsAtLeast
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
@@ -17,6 +16,7 @@ import io.github.andrealfabet.stored.data.ClipboardClear
 import io.github.andrealfabet.stored.data.KeyBlobRead
 import io.github.andrealfabet.stored.security.FakeBiometricGate
 import io.github.andrealfabet.stored.security.TestVault
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
 import kotlinx.coroutines.runBlocking
@@ -36,7 +36,7 @@ class SecuritySettingsScreenTest {
     val tmp = TemporaryFolder()
 
     @get:Rule(order = 1)
-    val compose = createAndroidComposeRule<FragmentActivity>()
+    val compose = storedAndroidComposeRule<FragmentActivity>()
 
     private val gate = FakeBiometricGate()
     private lateinit var vault: TestVault

@@ -17,7 +17,6 @@ import androidx.compose.ui.test.doubleClick
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.hasText
-import androidx.compose.ui.test.junit4.createAndroidComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
@@ -31,6 +30,7 @@ import androidx.compose.ui.test.swipeLeft
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
 import io.github.andrealfabet.stored.MainActivity
+import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.backup.BACKUP_SAVE_TAG
 import io.github.andrealfabet.stored.ui.backup.IMPORT_OPEN_TAG
 import io.github.andrealfabet.stored.ui.backup.IMPORT_REPLACE_TAG
@@ -54,7 +54,7 @@ import java.io.File
 @RunWith(AndroidJUnit4::class)
 class SecretLeakTest {
     @get:Rule
-    val compose = createAndroidComposeRule<MainActivity>()
+    val compose = storedAndroidComposeRule<MainActivity>()
 
     private val instrumentation = InstrumentationRegistry.getInstrumentation()
     private val resolver = instrumentation.targetContext.contentResolver
