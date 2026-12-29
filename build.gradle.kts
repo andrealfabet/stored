@@ -3,6 +3,10 @@ buildscript {
         constraints {
             // The Android Gradle Plugin asks for 2.0.6, which has CVE-2021-33813.
             classpath("org.jdom:jdom2:2.0.6.1")
+            // The Android Gradle Plugin asks for 1.80.2: CVE-2026-8763, CVE-2026-13506, CVE-2026-12860.
+            classpath("org.bouncycastle:bcprov-jdk18on:1.87")
+            classpath("org.bouncycastle:bcpkix-jdk18on:1.87")
+            classpath("org.bouncycastle:bcutil-jdk18on:1.87")
         }
     }
 }
