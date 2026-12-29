@@ -79,8 +79,9 @@ abstract class VerifyReleaseArtifactTask : DefaultTask() {
             mkdirs()
         }
         val calls = ZipFile(apk).use { zip ->
-            zip.entries().asSequence().filter { DEX.matches(it.name) }.toList().flatMap { entry ->
-                val dex = File(out, entry.name)
+            zip.entries().asSequence().filter { DEX.matches(it.name) }.toList().flatMapIndexed { index, entry ->
+                // Never a path taken from the archive.
+                val dex = File(out, "$index.dex")
                 zip.getInputStream(entry).use { input -> dex.outputStream().use { input.copyTo(it) } }
                 run(tool("dexdump"), "-d", dex.path) { lines -> lines.filter { LOG_CALL.containsMatchIn(it) }.toList() }
             }
