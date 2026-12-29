@@ -1,0 +1,142 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+  Accepted findings of dependencyCheckAggregate (REQ-34.8, ADR-42), approved on 2026-12-29. Every entry names the
+  library and the CVEs, or the product it is mistaken for, gives the reason in <notes>, and ends on its "until" date:
+  after that the finding fails the build again. Review it then; do not just move the date.
+-->
+<suppressions xmlns="https://jeremylong.github.io/DependencyCheck/dependency-suppression.1.3.xsd">
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: AndroidX's Kotlin API for SQLite is matched by its own version number (2.7.1) with the
+            SQLite engine. The engine in the APK is the one inside SQLCipher; its version is checked by hand, see
+            docs/release.md section 6.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/androidx\.sqlite/sqlite(-[a-z]+)*@.*$</packageUrl>
+        <cpe>cpe:/a:sqlite:sqlite</cpe>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: a protocol library of the Android Gradle Plugin, matched with the Android SDK of 2008.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/com\.android\.tools\.analytics-library/protos@.*$</packageUrl>
+        <cve>CVE-2008-0986</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: Room's annotation processing library, matched with the Processing graphics tool.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/androidx\.room/room-compiler-processing@.*$</packageUrl>
+        <cpe>cpe:/a:processing:processing</cpe>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: Square's protobuf library, matched with the Wire messenger. Used by :benchmark only.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/com\.squareup\.wire/wire-runtime-jvm@.*$</packageUrl>
+        <cpe>cpe:/a:wire:wire</cpe>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: ktlint's command line module, matched with the GitHub CLI.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/io\.github\.ktlint\.core/ktlint-cli.*@.*$</packageUrl>
+        <cpe>cpe:/a:github:cli</cpe>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: ktlint's report in Checkstyle format, which does not contain Checkstyle.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/io\.github\.ktlint\.core/ktlint-cli-reporter-checkstyle@.*$</packageUrl>
+        <cpe>cpe:/a:checkstyle:checkstyle</cpe>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Not this product: the findings are in OpenTelemetry for Go and JavaScript, this is the Java API inside
+            ktlint.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-(api|context)@.*$</packageUrl>
+        <cve>CVE-2026-39882</cve>
+        <cve>CVE-2026-39883</cve>
+        <cve>CVE-2026-41178</cve>
+        <cve>CVE-2026-54285</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, fixed in Kotlin 2.4.20: detekt, ktlint, Android Lint and the Kotlin plugin's
+            compatibility tools bring older Kotlin libraries and need exactly those. The app is compiled with 2.5.0.
+            The flaws need another user on the build machine or a manipulated build cache; Stored uses no remote
+            build cache.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-[a-z0-9-]+@(1\..*|2\.[0-3]\..*|2\.4\.0)$</packageUrl>
+        <cve>CVE-2026-53914</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, temporary files readable by other users of the build machine: older Kotlin libraries
+            that detekt and other tools bring.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.jetbrains\.kotlin/kotlin-[a-z0-9-]+@(1\..*|2\.0\..*)$</packageUrl>
+        <cve>CVE-2020-29582</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, packed inside the Kotlin compiler that ktlint uses, so it cannot be raised alone. The
+            findings need Chainsaw or a log server, which ktlint does not start.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.jetbrains\.intellij\.deps/log4j@1\.2\.17\.2$</packageUrl>
+        <cve>CVE-2020-9493</cve>
+        <cve>CVE-2022-23307</cve>
+        <cve>CVE-2023-26464</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, packed inside the Kotlin compiler of Android Lint and ktlint, so it cannot be raised
+            alone. Denial of service by crafted input; the tools read only this project's code and its verified
+            libraries.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/com\.google\.protobuf/protobuf-java@2\.6\.1$</packageUrl>
+        <cve>CVE-2021-22569</cve>
+        <cve>CVE-2022-3171</cve>
+        <cve>CVE-2024-7254</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, packed inside the Kotlin compiler of Android Lint, so it cannot be raised alone. The
+            findings need JLine's Telnet server or its Groovy shell, which Lint does not start.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.jline/jline.*@3\.24\.1$</packageUrl>
+        <cve>CVE-2023-50572</cve>
+        <cve>CVE-2026-56740</cve>
+        <cve>CVE-2026-56741</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, packed inside the latest ktlint Gradle plugin (15.0.1), so it cannot be raised alone.
+            The findings need a hostile Git repository to be checked out with it.
+        </notes>
+        <packageUrl regex="true">^pkg:maven/org\.eclipse\.jgit/org\.eclipse\.jgit@5\.13\.3\..*$</packageUrl>
+        <cve>CVE-2023-4759</cve>
+        <cve>CVE-2025-4949</cve>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, a test file inside a script of Dependency-Check's own HTML report; the report does not
+            load it.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/jquery@1\.9\.1$</packageUrl>
+        <cve>CVE-2015-9251</cve>
+        <cve>CVE-2019-11358</cve>
+        <cve>CVE-2020-11023</cve>
+        <vulnerabilityName>jquery issue: 11974</vulnerabilityName>
+        <vulnerabilityName>jquery issue: 162</vulnerabilityName>
+    </suppress>
+    <suppress until="2027-03-31">
+        <notes>
+            Build tool only, a test file inside a script of Dependency-Check's own HTML report; the report does not
+            load it.
+        </notes>
+        <packageUrl regex="true">^pkg:javascript/underscore\.js@1\.5\.2$</packageUrl>
+        <cve>CVE-2021-23358</cve>
+        <cve>CVE-2026-27601</cve>
+    </suppress>
+</suppressions>

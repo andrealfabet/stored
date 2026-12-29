@@ -46,6 +46,7 @@ Windows (Git Bash or PowerShell; `JAVA_HOME` must point to JDK 17+, e.g. `C:\Pro
 ./gradlew ktlintFormat                        # auto-fix formatting
 ./gradlew check assembleDebug :buildSrc:check # what CI runs: ktlint, detekt, Android Lint, unit tests, manifest, forbidden-pattern + banned-dependency checks, buildSrc tests
 ./gradlew verifyReleaseArtifact               # builds release and checks the APK: manifest, backup rules, no Log calls, profile, signature
+./gradlew dependencyCheckAggregate --no-parallel --no-configuration-cache   # known vulnerabilities (docs/release.md section 6)
 ./gradlew :benchmark:assemble                 # benchmark module builds (also in CI)
 ./gradlew :app:writeBenchmarkFixture          # rewrites the sample vault :benchmark imports (after changing BenchmarkVault)
 ./gradlew :app:generateBaselineProfile -Pandroid.testInstrumentationRunnerArguments.androidx.benchmark.suppressErrors=EMULATOR   # ~15 min; commit the output unedited
@@ -62,6 +63,7 @@ machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
 CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseArtifact` and
 `:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
+`security.yml` runs Dependency Review, Dependency-Check, CodeQL and gitleaks on every PR.
 A `vX.Y.Z` tag on `main` runs `release.yml`, which signs the APK and leaves a draft GitHub Release (`docs/release.md`).
 
 ## Build-enforced rules
@@ -82,6 +84,9 @@ Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic
 `check`) rejects them on the release classpath, transitive ones included; the list is
 `config/security/banned-dependencies.txt`. Every library, transitive ones included, also needs its licence in
 `config/licenses/licenses.txt`, or `:app:generateLicenseNotices` fails the build (shown in "Tentang Stored").
+
+Dependency verification is on: `gradle/verification-metadata.xml` holds the SHA-256 and signing key of every artifact, and an
+unknown or changed one fails the build. After a version change follow `docs/release.md` section 5 and review the diff.
 
 ## Architecture
 

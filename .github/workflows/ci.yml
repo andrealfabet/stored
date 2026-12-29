@@ -23,6 +23,8 @@ jobs:
       RELEASE_BRANCH: ${{ startsWith(github.base_ref, 'release/') && github.base_ref || '' }}
     steps:
       - uses: actions/checkout@v7
+      - name: Gradle wrapper jar is an official one (REQ-34.9)
+        uses: gradle/actions/wrapper-validation@v6
       - uses: actions/setup-java@v6
         with:
           distribution: temurin

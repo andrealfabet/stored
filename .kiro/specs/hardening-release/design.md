@@ -231,8 +231,9 @@ jadwal mingguan, dan `workflow_dispatch`:
 - **Integritas dependensi (REQ-34.9):** Gradle dependency verification, `gradle/verification-metadata.xml` dengan SHA-256
   untuk semua artefak dan tanda tangan PGP bila penerbit menandatangani, kunci publik di
   `gradle/verification-keyring.keys`. Artefak yang checksum-nya berubah membuat build gagal di semua job dan di mesin
-  lokal. Setiap kenaikan versi dependensi wajib menjalankan ulang
-  `./gradlew --write-verification-metadata pgp,sha256 --export-keys help` dan meninjau diff-nya.
+  lokal. Setiap kenaikan versi dependensi wajib memperbarui metadata dengan langkah di `docs/release.md` bagian 5 dan
+  meninjau diff-nya. Metadata dibuat dua tahap (`sha256`, lalu `pgp,sha256`): perintah `pgp,sha256` saja tidak mencatat
+  SHA-256 untuk artefak bertanda tangan. Kunci hanya dibaca dari keyring di repo, tidak dari server kunci.
 - **Pengaturan repo** (dilakukan pengguna di GitHub, dicatat di `docs/release.md`): Dependabot alerts, secret scanning
   dengan push protection, dan code scanning. Repo publik, jadi semuanya tanpa biaya.
 - **Secret** yang dibutuhkan: `NVD_API_KEY` (gratis dari NVD; tanpa kunci, unduhan data NVD sangat lambat dan sering
