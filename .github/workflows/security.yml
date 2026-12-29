@@ -108,6 +108,14 @@ jobs:
           languages: java-kotlin
           build-mode: manual
           queries: security-extended
+      - name: Use a Kotlin version that CodeQL supports
+        # CodeQL 2.27.7 reads Kotlin up to 2.4.2x, the app is built with 2.5 (ADR-42). Only this job changes it; remove
+        # this step when CodeQL supports the version in libs.versions.toml.
+        run: |
+          sed -i "s/^kotlin = .*/kotlin = \"$CODEQL_KOTLIN\"/" gradle/libs.versions.toml
+          grep -x "kotlin = \"$CODEQL_KOTLIN\"" gradle/libs.versions.toml
+        env:
+          CODEQL_KOTLIN: 2.4.21
       - name: Build for the analysis
         # CodeQL watches the compiler, so nothing may come from a cache or an older daemon.
         run: ./gradlew assembleDebug --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks --stacktrace

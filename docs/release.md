@@ -169,6 +169,9 @@ T="check assembleDebug assembleDebugAndroidTest :buildSrc:check assembleRelease 
 - Bila versi Android Gradle Plugin berubah, `aapt2` untuk Linux ditambahkan manual karena Windows hanya mengunduh versi
   Windows. Ambil checksum-nya dari
   `https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/<versi>/aapt2-<versi>-linux.jar.sha256`.
+- Job CodeQL memakai Kotlin lain (`CODEQL_KOTLIN` di `security.yml`), dan artefaknya juga harus terdaftar. Ubah sementara
+  `kotlin` di `gradle/libs.versions.toml` ke versi itu, jalankan kedua perintah dengan `assembleDebug` saja, lalu
+  kembalikan.
 - Tinjau diff-nya: hanya library yang memang dinaikkan yang boleh berubah. Checksum yang berubah pada versi yang sama
   berarti artefaknya diganti; jangan diterima sebelum penyebabnya jelas. Hapus entri versi lama.
 - Bila versi Gradle berubah, perbarui juga `distributionSha256Sum` dari https://gradle.org/release-checksums/.
