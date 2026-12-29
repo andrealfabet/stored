@@ -57,6 +57,7 @@ fun SecuritySettingsScreen(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     data: DataActions? = null,
+    onAbout: (() -> Unit)? = null,
 ) {
     val c = StoredTheme.colors
     val t = StoredTheme.typography
@@ -67,27 +68,16 @@ fun SecuritySettingsScreen(
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState()),
     ) {
-        Row(
-            Modifier
-                .fillMaxWidth()
-                .heightIn(min = 64.dp)
-                .padding(horizontal = 4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-        ) {
-            StoredIconButton(StoredIcons.Back, stringResource(R.string.action_back), onBack, tint = c.ink)
-            Text(
-                stringResource(R.string.settings),
-                style = t.title,
-                color = c.ink,
-                modifier = Modifier.semantics { heading() },
-            )
-        }
+        SettingsTopBar(stringResource(R.string.settings), onBack)
         SectionHeading(stringResource(R.string.settings_section_security))
         SecurityCard(state, actions, onChangePin)
         if (data != null) {
             SectionHeading(stringResource(R.string.settings_section_data))
             DataCard(data)
+        }
+        if (onAbout != null) {
+            SectionHeading(stringResource(R.string.settings_section_about))
+            AboutCard(onAbout)
         }
         Spacer(Modifier.height(24.dp))
     }

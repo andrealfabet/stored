@@ -279,8 +279,8 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 ### 7.1 Versi (ADR-44)
 
-- Properti Gradle `stored.version` (`X.Y.Z`). CI mengisinya: dari tag `vX.Y.Z` di workflow rilis, dan dari nama
-  branch `release/X.Y` (menjadi `X.Y.0`) untuk build PR ke branch rilis. Tanpa properti (develop, mesin lokal):
+- Properti Gradle `stored.version`, berisi `X.Y.Z` atau nama branch rilis. CI mengisinya: dari tag `vX.Y.Z` di
+  workflow rilis, dan dengan `release/X.Y` (dibangun sebagai `X.Y.0`) untuk build PR ke branch rilis. Tanpa properti (develop, mesin lokal):
   `0.0.0-dev`, `versionCode = 1`.
 - `versionCode = major*10000 + minor*100 + patch`; minor dan patch wajib < 100, dicek saat konfigurasi. `1.0.0` →
   `10000`, lebih besar dari `v0.1.0` (versionCode 1) yang sudah ada.
@@ -290,7 +290,8 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 - `signingConfigs.release` dibaca dari variabel lingkungan `STORED_KEYSTORE_FILE`, `STORED_KEYSTORE_PASSWORD`,
   `STORED_KEY_ALIAS`, `STORED_KEY_PASSWORD`, atau dari properti dengan nama yang sama di `~/.gradle/gradle.properties`
-  (di luar repo). Bila salah satu kosong, `release` dibangun tanpa tanda tangan (REQ-36.1).
+  (di luar repo). Bila salah satu kosong, `release` dibangun tanpa tanda tangan (REQ-36.1). `ReleaseSigning` di
+  `buildSrc` menyebut nama yang kosong bila hanya sebagian terisi, dan menolak keystore di dalam repo.
 - Kunci: RSA 4096, masa berlaku 30 tahun, dibuat pengguna dengan `keytool` (perintah di `docs/release.md`). Skema
   tanda tangan v2 dan v3; v1 dimatikan (minSdk 29). Sidik jari SHA-256 sertifikat di-commit ke
   `config/release/release-cert.sha256`.
@@ -312,8 +313,9 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 `.github/workflows/release.yml`, dipicu `push` tag `v*`:
 
-1. Cek pola tag dan bahwa commit tag ada di `origin/main`.
-2. Job memakai GitHub Environment `release` dengan reviewer wajib = pemilik repo (usulan D2), jadi secret kunci hanya
+1. Job `verify-tag`, tanpa secret: cek pola tag dan bahwa commit tag ada di `origin/main`, jadi tag yang salah tidak
+   pernah meminta persetujuan.
+2. Job `release` memakai GitHub Environment `release` dengan reviewer wajib = pemilik repo (usulan D2), jadi secret kunci hanya
    terbuka setelah disetujui manual.
 3. Keystore dari secret `STORED_KEYSTORE_B64` didekode ke `$RUNNER_TEMP`, password dari secret lain.
 4. `./gradlew check assembleRelease verifyReleaseArtifact -Pstored.version=X.Y.Z -Pstored.requireReleaseSignature=true`.
@@ -340,7 +342,7 @@ dan membuat ulang Baseline Profile.
   lisensi" yang membuka teks lengkap di layar yang sama (expand), dapat digulir.
 - **Data:** `:app:generateLicenseNotices` membaca `releaseRuntimeClasspath` yang di-resolve, mencocokkan setiap modul
   dengan `config/licenses/licenses.txt` (pola grup/nama → id lisensi), lalu menulis aset `licenses/notices.txt`
-  (format baris sederhana: id lisensi, nama library, versi). Teks lengkap ada di `config/licenses/texts/<id>.txt`
+  (`[id] Judul lisensi`, lalu satu baris `nama library` dan versinya; modul `-android`/`-jvm` dan BOM tidak diulang). Teks lengkap ada di `config/licenses/texts/<id>.txt`
   (termasuk pemberitahuan hak cipta Bouncy Castle dan SQLCipher) dan disalin ke aset. Build gagal bila ada modul
   runtime tanpa lisensi yang terdaftar, jadi dependensi baru tidak bisa lupa dicantumkan.
 - **State UI:** `Loading` (membaca aset di `Dispatchers.IO`), `Ready(version, groups)`. Tidak ada data vault di layar

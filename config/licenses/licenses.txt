@@ -1,0 +1,29 @@
+# Licence of every library in the APK, transitive ones included (REQ-36.6, ADR-47).
+# The build fails for a library that no line covers. Before adding a line, read the licence in the library's POM.
+#
+# [id] Title                 a licence; its text is texts/<id>.txt
+# group                      every library of the group and its subgroups
+# group:name                 one library; the most precise line counts
+
+[apache-2.0] Apache License 2.0
+androidx
+com.google.code.findbugs:jsr305
+com.google.dagger
+com.google.guava:listenablefuture
+com.squareup.okio
+jakarta.inject
+javax.inject
+org.jetbrains:annotations
+org.jetbrains.kotlin
+org.jetbrains.kotlinx
+org.jspecify
+
+[bouncy-castle] Bouncy Castle License (MIT)
+org.bouncycastle
+
+[protobuf] Protocol Buffers License (BSD 3-Clause)
+# Google's protobuf library, repackaged for DataStore.
+androidx.datastore:datastore-preferences-external-protobuf
+
+[sqlcipher] SQLCipher License (BSD 3-Clause)
+net.zetetic:sqlcipher-android

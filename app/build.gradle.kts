@@ -20,13 +20,34 @@ android {
         applicationId = "io.github.andrealfabet.stored"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // REQ-36.2: from the release tag or branch in CI, otherwise a development version.
+        val version = VersionScheme.of(providers.gradleProperty("stored.version").orNull)
+        versionCode = version.code
+        versionName = version.name
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    }
+
+    // REQ-36.1: the release key is never in the repository. Without it the release APK is unsigned.
+    val signing =
+        ReleaseSigning.read(rootDir, { logger.warn("w: $it") }) { name ->
+            providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull
+        }
+    if (signing != null) {
+        signingConfigs.create("release") {
+            storeFile = signing.storeFile
+            storePassword = signing.storePassword
+            keyAlias = signing.keyAlias
+            keyPassword = signing.keyPassword
+            // minSdk 29 reads v2 and v3, so the older JAR signature is not needed.
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+        }
     }
 
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
@@ -208,6 +229,17 @@ androidComponents {
         tasks.matching { it.name == "check" }.configureEach { dependsOn(generateSecureWindowInventory) }
     }
 
+    // REQ-36.6: the libraries of each variant and their licences, as assets for "Tentang Stored" (ADR-47).
+    onVariants { variant ->
+        val name = variant.name.replaceFirstChar { it.uppercase() }
+        val generate =
+            tasks.register<GenerateLicenseNoticesTask>("generate${name}LicenseNotices") {
+                rootComponent.set(variant.runtimeConfiguration.incoming.resolutionResult.rootComponent)
+                licenses.set(rootProject.layout.projectDirectory.dir("config/licenses"))
+            }
+        variant.sources.assets?.addGeneratedSourceDirectory(generate) { it.outputDir }
+    }
+
     // REQ-34.3: what the release APK really contains, transitive libraries included (spec 5 ADR-39).
     onVariants(selector().withName("release")) { variant ->
         val checkBannedDependencies =
@@ -280,6 +312,12 @@ val verifyReleaseArtifact =
         workDir.set(layout.buildDirectory.dir("tmp/verifyReleaseArtifact"))
         dependsOn("assembleRelease")
     }
+
+tasks.register("generateLicenseNotices") {
+    group = "build"
+    description = "Writes the third-party licences of the release APK; fails for a library without a known licence."
+    dependsOn("generateReleaseLicenseNotices")
+}
 
 // The old name of the Log check, which is part of verifyReleaseArtifact now.
 tasks.register("verifyReleaseNoLog") {

@@ -1,8 +1,6 @@
 package io.github.andrealfabet.stored.ui
 
 import android.content.Context
-import android.content.pm.PackageManager
-import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Box
@@ -45,6 +43,8 @@ import io.github.andrealfabet.stored.domain.SecretClipboard
 import io.github.andrealfabet.stored.security.AndroidPerfTrace
 import io.github.andrealfabet.stored.security.BiometricGate
 import io.github.andrealfabet.stored.security.SessionManager
+import io.github.andrealfabet.stored.ui.about.AboutRoute
+import io.github.andrealfabet.stored.ui.about.installedVersion
 import io.github.andrealfabet.stored.ui.backup.BackupScreen
 import io.github.andrealfabet.stored.ui.backup.BackupViewModel
 import io.github.andrealfabet.stored.ui.designsystem.StoredSnackbar
@@ -76,6 +76,7 @@ internal object VaultRoutes {
     const val HISTORY = "history/{$ENTRY_ID}"
     const val BACKUP = "settings/backup"
     const val IMPORT = "settings/import"
+    const val ABOUT = "settings/about"
 
     fun edit(entryId: String) = "editor/$entryId"
 
@@ -146,6 +147,7 @@ fun VaultNavHost(services: VaultServices) {
         editAndHistory(nav, entries, clipboard)
         settingsAndBackup(nav, services, entries)
         importBackup(nav, services, entries)
+        composable(VaultRoutes.ABOUT) { AboutRoute(onBack = { nav.popBackStack() }) }
         composable(VaultRoutes.CHANGE_PIN) {
             ChangePinRoute(session, onBack = { nav.popBackStack() }, onFinished = { nav.popBackStack() })
         }
@@ -222,6 +224,7 @@ private fun NavGraphBuilder.settingsAndBackup(
                         onImport = { nav.navigate(VaultRoutes.IMPORT) },
                         undoImport = undo.action,
                     ),
+                onAbout = { nav.navigate(VaultRoutes.ABOUT) },
             )
             val message = if (saved) R.string.backup_saved else undo.failure
             if (message != null) {
@@ -276,17 +279,7 @@ private fun exportBackup(
     ),
 )
 
-internal fun appVersion(context: Context): String {
-    val pm = context.packageManager
-    val info =
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            pm.getPackageInfo(context.packageName, PackageManager.PackageInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION")
-            pm.getPackageInfo(context.packageName, 0)
-        }
-    return info.versionName.orEmpty()
-}
+internal fun appVersion(context: Context): String = installedVersion(context).name
 
 /** Key under which Settings learns that a backup was saved, to say "Backup tersimpan" (REQ-26.7). */
 const val BACKUP_SAVED_KEY = "backup_saved"

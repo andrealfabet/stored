@@ -39,12 +39,18 @@ object ApkSignatureCheck {
         )
     }
 
-    /** [expectedSha256] is the content of `config/release/release-cert.sha256`, or null while there is no such file. */
+    /** [expectedSha256] is the content of `config/release/release-cert.sha256`, whose `#` lines are comments. */
     fun problems(
         signature: ApkSignature,
         expectedSha256: String?,
     ): List<String> {
-        val expected = expectedSha256?.filterNot { it == ':' || it.isWhitespace() }?.lowercase()
+        val expected =
+            expectedSha256
+                ?.lines()
+                ?.filterNot { it.startsWith("#") }
+                ?.joinToString("")
+                ?.filterNot { it == ':' || it.isWhitespace() }
+                ?.lowercase()
         return buildList {
             if (!signature.verified) add("The signature does not verify")
             if (!signature.modernScheme) add("The APK has no valid v2 or v3 signature")
@@ -52,7 +58,7 @@ object ApkSignatureCheck {
             for (certificate in signature.certificates) {
                 when {
                     "CN=Android Debug" in certificate.name -> add("The APK is signed with a debug key")
-                    expected.isNullOrEmpty() -> add("config/release/release-cert.sha256 is missing, so the signer is unknown")
+                    expected.isNullOrEmpty() -> add("config/release/release-cert.sha256 has no fingerprint, so the signer is unknown")
                     certificate.sha256 != expected -> add("The signer ${certificate.sha256} is not the release key")
                 }
             }

@@ -14,6 +14,7 @@ import androidx.compose.ui.test.hasScrollToIndexAction
 import androidx.compose.ui.test.hasTestTag
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performSemanticsAction
@@ -36,6 +37,11 @@ import io.github.andrealfabet.stored.domain.OpenResult
 import io.github.andrealfabet.stored.domain.OpenedBackup
 import io.github.andrealfabet.stored.domain.ReadHistory
 import io.github.andrealfabet.stored.domain.SortMode
+import io.github.andrealfabet.stored.ui.about.AboutScreen
+import io.github.andrealfabet.stored.ui.about.AboutUiState
+import io.github.andrealfabet.stored.ui.about.AppVersion
+import io.github.andrealfabet.stored.ui.about.LicenseGroup
+import io.github.andrealfabet.stored.ui.about.licenseToggleTag
 import io.github.andrealfabet.stored.ui.backup.BackupScreen
 import io.github.andrealfabet.stored.ui.backup.BackupViewModel
 import io.github.andrealfabet.stored.ui.backup.IMPORT_OPEN_TAG
@@ -360,8 +366,18 @@ class LargeFontTest {
     fun settings() =
         check {
             val data = DataActions(onBackup = {}, onImport = {}, undoImport = UndoImportAction(CREATED_AT) {})
-            SecuritySettingsScreen(SecuritySettingsUiState(loaded = true), noActions, {}, {}, data)
+            SecuritySettingsScreen(SecuritySettingsUiState(loaded = true), noActions, {}, {}, data, onAbout = {})
         }
+
+    @Test
+    fun about() {
+        val text = "Permission is hereby granted, free of charge, to any person.\n\nThe software is provided as is."
+        val group = LicenseGroup("mit", "Bouncy Castle License (MIT)", listOf("org.example:library 1.0"), text)
+        show { AboutScreen(AboutUiState.Ready(AppVersion("1.0.0", 10_000), listOf(group)), onBack = {}) }
+        assertUsable()
+        compose.onNodeWithTag(licenseToggleTag("mit")).performScrollTo().performClick()
+        assertUsable()
+    }
 
     @Test
     fun wipeDialog() =

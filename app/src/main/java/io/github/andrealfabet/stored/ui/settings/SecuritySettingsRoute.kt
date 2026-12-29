@@ -26,6 +26,7 @@ fun SecuritySettingsRoute(
     onBack: () -> Unit,
     onChangePin: () -> Unit,
     data: DataActions? = null,
+    onAbout: (() -> Unit)? = null,
 ) {
     val activity = LocalActivity.current as? FragmentActivity
     val text =
@@ -53,5 +54,5 @@ fun SecuritySettingsRoute(
             )
         }
     val state by vm.state.collectAsStateWithLifecycle()
-    SecuritySettingsScreen(state, actions = vm, onBack = onBack, onChangePin = onChangePin, data = data)
+    SecuritySettingsScreen(state, vm, onBack, onChangePin, data, onAbout)
 }

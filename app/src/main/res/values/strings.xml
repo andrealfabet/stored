@@ -250,4 +250,14 @@
     <string name="import_undone">Import dibatalkan</string>
     <string name="undo_import_failed">Vault belum dikembalikan. Coba lagi.</string>
     <string name="undo_import_unreadable">Snapshot tidak bisa dibuka.</string>
+
+    <!-- Tentang Stored (design.md 8) -->
+    <string name="settings_section_about">Tentang</string>
+    <string name="about_title">Tentang Stored</string>
+    <string name="about_version">Versi %1$s (%2$d)</string>
+    <string name="about_licenses">Lisensi pihak ketiga</string>
+    <string name="about_license_show">Lihat teks lisensi</string>
+    <string name="about_license_hide">Sembunyikan teks lisensi</string>
+    <string name="state_expanded">diperluas</string>
+    <string name="state_collapsed">diciutkan</string>
 </resources>

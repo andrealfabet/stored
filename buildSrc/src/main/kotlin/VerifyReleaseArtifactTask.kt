@@ -69,7 +69,7 @@ abstract class VerifyReleaseArtifactTask : DefaultTask() {
     }
 
     private fun contentProblems(entries: List<String>): List<String> =
-        PROFILES.filterNot { it in entries }.map { "$it is missing" } +
+        REQUIRED.filterNot { it in entries }.map { "$it is missing" } +
             UNWANTED.filter { it in entries }.map { "$it must not be in the APK" }
 
     /** REQ-8.4: no call to android.util.Log is left in any dex file. */
@@ -133,7 +133,8 @@ abstract class VerifyReleaseArtifactTask : DefaultTask() {
     }
 
     private companion object {
-        val PROFILES = listOf("assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm")
+        val REQUIRED =
+            listOf("assets/dexopt/baseline.prof", "assets/dexopt/baseline.profm", "assets/licenses/notices.txt")
         val UNWANTED = listOf("META-INF/version-control-info.textproto")
         val DEX = Regex("""classes\d*\.dex""")
         val LOG_CALL = Regex("""invoke-static.*Landroid/util/Log;\.(v|d|i|w|e|wtf|println):""")

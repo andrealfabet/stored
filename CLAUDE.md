@@ -62,6 +62,7 @@ machine-local `android.aapt2FromMavenOverride` workaround (never commit it).
 
 CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:check`, `verifyReleaseArtifact` and
 `:benchmark:assemble`. Instrumented tests (emulator API 29 and 36) run only on PRs into `main` / `release/*` and on `workflow_dispatch`.
+A `vX.Y.Z` tag on `main` runs `release.yml`, which signs the APK and leaves a draft GitHub Release (`docs/release.md`).
 
 ## Build-enforced rules
 
@@ -79,7 +80,8 @@ CI (`.github/workflows/ci.yml`): every PR runs `check assembleDebug :buildSrc:ch
 Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic:android-database-sqlcipher`
 (use `sqlcipher-android`), anything analytics/crash-reporting/ads/network. `:app:checkBannedDependencies` (part of
 `check`) rejects them on the release classpath, transitive ones included; the list is
-`config/security/banned-dependencies.txt`.
+`config/security/banned-dependencies.txt`. Every library, transitive ones included, also needs its licence in
+`config/licenses/licenses.txt`, or `:app:generateLicenseNotices` fails the build (shown in "Tentang Stored").
 
 ## Architecture
 

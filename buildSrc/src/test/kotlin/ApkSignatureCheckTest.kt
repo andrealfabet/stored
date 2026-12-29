@@ -47,9 +47,11 @@ class ApkSignatureCheckTest {
 
     @Test
     fun signedApkNeedsAKnownFingerprint() {
-        val missing = listOf("config/release/release-cert.sha256 is missing, so the signer is unknown")
+        val missing = listOf("config/release/release-cert.sha256 has no fingerprint, so the signer is unknown")
         assertEquals(missing, problems(output(), expected = null))
         assertEquals(missing, problems(output(), expected = "\n"))
+        assertEquals(missing, problems(output(), expected = "# $hash\n"))
+        assertEquals(emptyList<String>(), problems(output(), expected = "# comment\n$hash\n"))
     }
 
     @Test
