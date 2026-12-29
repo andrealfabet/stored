@@ -27,9 +27,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.editableText
+import androidx.compose.ui.semantics.error
 import androidx.compose.ui.semantics.hideFromAccessibility
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.input.KeyboardType
@@ -103,6 +106,7 @@ fun StoredSecureTextField(
                 modifier =
                     Modifier.semantics {
                         contentDescription = label
+                        if (error != null) error(error)
                         if (masked != null) editableText = masked
                     },
                 decorator = { inner ->
@@ -115,7 +119,12 @@ fun StoredSecureTextField(
         }
         when {
             error != null -> {
-                Text(error, style = StoredTheme.typography.caption, color = StoredTheme.colors.danger)
+                Text(
+                    error,
+                    style = StoredTheme.typography.caption,
+                    color = StoredTheme.colors.danger,
+                    modifier = Modifier.semantics { liveRegion = LiveRegionMode.Polite },
+                )
             }
 
             supportingText != null -> {
