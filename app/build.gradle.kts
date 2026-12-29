@@ -20,8 +20,10 @@ android {
         applicationId = "io.github.andrealfabet.stored"
         minSdk = 29
         targetSdk = 37
-        versionCode = 1
-        versionName = "0.1.0"
+        // REQ-36.2: from the release tag or branch in CI, otherwise a development version.
+        val version = VersionScheme.of(providers.gradleProperty("stored.version").orNull)
+        versionCode = version.code
+        versionName = version.name
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 

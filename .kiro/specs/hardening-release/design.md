@@ -279,8 +279,8 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 ### 7.1 Versi (ADR-44)
 
-- Properti Gradle `stored.version` (`X.Y.Z`). CI mengisinya: dari tag `vX.Y.Z` di workflow rilis, dan dari nama
-  branch `release/X.Y` (menjadi `X.Y.0`) untuk build PR ke branch rilis. Tanpa properti (develop, mesin lokal):
+- Properti Gradle `stored.version`, berisi `X.Y.Z` atau nama branch rilis. CI mengisinya: dari tag `vX.Y.Z` di
+  workflow rilis, dan dengan `release/X.Y` (dibangun sebagai `X.Y.0`) untuk build PR ke branch rilis. Tanpa properti (develop, mesin lokal):
   `0.0.0-dev`, `versionCode = 1`.
 - `versionCode = major*10000 + minor*100 + patch`; minor dan patch wajib < 100, dicek saat konfigurasi. `1.0.0` →
   `10000`, lebih besar dari `v0.1.0` (versionCode 1) yang sudah ada.

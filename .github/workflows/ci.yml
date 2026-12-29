@@ -18,6 +18,9 @@ jobs:
     name: Build, unit test, lint, manifest
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    env:
+      # A PR into release/X.Y is built as version X.Y.0 (ADR-44); any other build is a development version.
+      RELEASE_BRANCH: ${{ startsWith(github.base_ref, 'release/') && github.base_ref || '' }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-java@v6
@@ -27,9 +30,9 @@ jobs:
       - uses: gradle/actions/setup-gradle@v6
       - name: Check (ktlint, detekt, Android Lint, unit tests, merged manifest, forbidden patterns)
         # :buildSrc:check runs the unit tests of our own Gradle tasks; the root check does not include them.
-        run: ./gradlew check assembleDebug :buildSrc:check --stacktrace
+        run: ./gradlew check assembleDebug :buildSrc:check ${RELEASE_BRANCH:+"-Pstored.version=$RELEASE_BRANCH"} --stacktrace
       - name: Release APK (manifest, backup rules, no Log calls, Baseline Profile, signature if any)
-        run: ./gradlew verifyReleaseArtifact --stacktrace
+        run: ./gradlew verifyReleaseArtifact ${RELEASE_BRANCH:+"-Pstored.version=$RELEASE_BRANCH"} --stacktrace
       - name: Benchmark module builds (Macrobenchmark runs on a local emulator, ADR-48)
         run: ./gradlew :benchmark:assemble --stacktrace
       - name: Upload debug APK
