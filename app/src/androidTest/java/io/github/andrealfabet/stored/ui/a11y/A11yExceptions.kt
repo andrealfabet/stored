@@ -8,7 +8,9 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.google.android.apps.common.testing.accessibility.framework.AccessibilityViewCheckResult
 import com.google.android.apps.common.testing.accessibility.framework.checks.TextContrastCheck
 import com.google.android.apps.common.testing.accessibility.framework.checks.TouchTargetSizeCheck
+import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.StoredColors
+import io.github.andrealfabet.stored.ui.settings.ABOUT_ROW_TAG
 import io.github.andrealfabet.stored.ui.vault.SORT_CHIP_TAG
 import org.hamcrest.Description
 import org.hamcrest.Matcher
@@ -18,7 +20,8 @@ import org.hamcrest.TypeSafeMatcher
 internal object A11yExceptions {
     val results: Matcher<AccessibilityViewCheckResult> =
         object : TypeSafeMatcher<AccessibilityViewCheckResult>() {
-            override fun matchesSafely(item: AccessibilityViewCheckResult) = isFieldFrame(item) || isCoveredChip(item)
+            override fun matchesSafely(item: AccessibilityViewCheckResult) =
+                isFieldFrame(item) || isCoveredChip(item) || isAboutRowUnderMessage(item)
 
             override fun describeTo(description: Description) {
                 description.appendText("a finding accepted in A11yExceptions")
@@ -49,6 +52,25 @@ internal object A11yExceptions {
     private fun isCoveredChip(item: AccessibilityViewCheckResult) =
         item.accessibilityHierarchyCheck == TouchTargetSizeCheck::class.java &&
             item.element?.testTag == SORT_CHIP_TAG
+
+    /**
+     * The messages of Settings lie over the end of the page for four seconds and can cover part of its last row,
+     * which is then reported with only the height left uncovered. Accepted while such a message is on screen; the
+     * row's own height is checked by AboutScreenTest.
+     */
+    private fun isAboutRowUnderMessage(item: AccessibilityViewCheckResult): Boolean {
+        val row = item.element
+        return item.accessibilityHierarchyCheck == TouchTargetSizeCheck::class.java &&
+            row?.testTag == ABOUT_ROW_TAG &&
+            row.window.allViews.any { it.text?.toString() in settingsMessages }
+    }
+
+    private val settingsMessages: Set<String> by lazy {
+        val context = InstrumentationRegistry.getInstrumentation().targetContext
+        listOf(R.string.backup_saved, R.string.undo_import_failed, R.string.undo_import_unreadable)
+            .map { context.getString(it) }
+            .toSet()
+    }
 
     /**
      * The drag handle and the scrim of Material's ModalBottomSheet. Both have a label and an action, but Material

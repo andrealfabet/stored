@@ -5,7 +5,7 @@ Perangkat acuan: Infinix X6855, Android 16 (API 36).
 
 **Status:** pemeriksaan otomatis lulus. Pemeriksaan TalkBack manual dilakukan pengguna di perangkat acuan memakai daftar
 langkah per layar; semua langkah dilaporkan sesuai. Bahasa sistem perangkat saat itu Inggris, jadi jenis elemen
-dibacakan dalam bahasa Inggris. Layar "Tentang Stored" menyusul di task 36.4.
+dibacakan dalam bahasa Inggris. Layar "Tentang Stored" (task 36.4) belum dicek dengan TalkBack.
 
 **Cara membaca tabel**
 
@@ -42,14 +42,14 @@ pengecualiannya ada di `A11yExceptions.kt`.
 | 9 | Popup "Lihat password" | Judul entri, username dan jumlah karakter, kelompok huruf dengan nomor posisi, keterangan warna, sisa waktu, "Salin", "Tutup" | Tidak ada | Tidak ada: password hanya dibaca saat difokuskan (REQ-15.9) | Lulus | Lulus |
 | 10 | Tambah dan edit entri | "Kembali", judul, "Simpan", field "Judul", "URL", "Username", "Password", "Tampilkan password", tombol salin (edit), "Riwayat versi", "Hapus entri" | Tidak ada | Gagal simpan atau hapus (A1). Password tersembunyi dibaca sebagai titik | Lulus | Lulus |
 | 11 | Riwayat versi | "Kembali", judul, tiap versi satu fokus (nomor, waktu, perubahan), "Pulihkan versi N", catatan | Tidak ada | "Versi N dipulihkan" | Lulus | Lulus |
-| 12 | Pengaturan | "Kembali", judul, bagian "Keamanan" dan "Data" sebagai judul, baris dengan nilainya, sakelar dengan status | Tidak ada | Status sakelar berubah | Lulus | Lulus |
+| 12 | Pengaturan | "Kembali", judul, bagian "Keamanan", "Data", dan "Tentang" sebagai judul, baris dengan nilainya, sakelar dengan status | Tidak ada | Status sakelar berubah | Lulus | Lulus |
 | 13 | Dialog hapus vault setelah 10 kali gagal | Judul, penjelasan, "Aktifkan", "Batal" | Tidak ada | Dialog dibaca saat terbuka | Lulus | Lulus |
 | 14 | Pilihan waktu (sheet) | Judul, pilihan waktu dengan status terpilih | Tidak ada | Tidak ada | Lulus | Lulus |
 | 15 | Ganti PIN | "Kembali", judul langkah, penjelasan, jumlah digit, tombol angka, "Lanjut" | Tidak ada | PIN lama salah, jeda, PIN tidak sama | Lulus | Lulus |
 | 16 | Backup | "Kembali", judul, penjelasan, dua field password, peringatan, kotak centang dengan teksnya, "Pilih lokasi dan simpan" | Tidak ada | "Password backup harus berbeda dari PIN." (A1), "Backup tersimpan" | Lulus | Lulus |
 | 17 | Import | Kartu file, "Ganti", "Password backup", "Buka file"; lalu ringkasan, peringatan, "Ganti vault dengan backup" | Tidak ada | "Password salah atau file rusak." (A1), "Vault dipulihkan dari backup" | Lulus | Lulus |
 | 18 | Dialog batalkan import | Judul "Batalkan import?", penjelasan, "Kembalikan", "Batal" | Tidak ada | "Import dibatalkan" | Lulus | Lulus |
-| 19 | Tentang Stored | Layar dibuat di task 36.4 | | | Belum ada | Belum ada |
+| 19 | Tentang Stored | "Kembali", judul, versi, bagian "Lisensi pihak ketiga" sebagai judul, nama tiap lisensi sebagai judul, tiap library, "Lihat teks lisensi" dengan status diperluas atau diciutkan, teks per paragraf | Tidak ada | Status baris berubah saat dibuka atau ditutup | Lulus | Belum dicek |
 
 ## Aturan yang harus tetap berlaku (REQ-35.4)
 

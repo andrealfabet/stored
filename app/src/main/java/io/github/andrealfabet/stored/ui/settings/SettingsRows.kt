@@ -27,12 +27,41 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.StoredIconButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.editor.formatChangedAt
 
 /** Test tag of the "Batalkan import terakhir" row. */
 const val UNDO_IMPORT_ROW_TAG = "settings_undo_import"
+
+/** Test tag of the "Tentang Stored" row. */
+const val ABOUT_ROW_TAG = "settings_about"
+
+/** 64 dp bar of Settings and its sub-screens: Kembali and the title. */
+@Composable
+internal fun SettingsTopBar(
+    title: String,
+    onBack: () -> Unit,
+) {
+    val c = StoredTheme.colors
+    Row(
+        Modifier
+            .fillMaxWidth()
+            .heightIn(min = 64.dp)
+            .padding(horizontal = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        StoredIconButton(StoredIcons.Back, stringResource(R.string.action_back), onBack, tint = c.ink)
+        Text(
+            title,
+            style = StoredTheme.typography.title,
+            color = c.ink,
+            modifier = Modifier.semantics { heading() },
+        )
+    }
+}
 
 /** Section title in small capitals, read by TalkBack as a heading. */
 @Composable
@@ -74,6 +103,19 @@ internal fun DataCard(actions: DataActions) {
                 tag = UNDO_IMPORT_ROW_TAG,
             ) { if (undo.onClick != null) Chevron() }
         }
+    }
+}
+
+/** "Tentang": one row that opens "Tentang Stored" (REQ-36.6). */
+@Composable
+internal fun AboutCard(onAbout: () -> Unit) {
+    SettingsCard {
+        SettingsRow(
+            icon = StoredIcons.Info,
+            title = stringResource(R.string.about_title),
+            onClick = onAbout,
+            tag = ABOUT_ROW_TAG,
+        ) { Chevron() }
     }
 }
 

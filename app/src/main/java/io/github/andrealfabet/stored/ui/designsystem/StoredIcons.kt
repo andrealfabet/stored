@@ -46,6 +46,7 @@ object StoredIcons {
     val Trash = icon("Trash", "M4 7h16M10 11v6M14 11v6M6 7l1 12a2 2 0 0 0 2 2h6a2 2 0 0 0 2-2l1-12M9 7V4h6v3")
     val Check = icon("Check", "M5 12.5l4.5 4.5L19 7.5")
     val Clock = icon("Clock", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 7v5l3 2")
+    val Info = icon("Info", "M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0", "M12 11v5.5M12 7.5v.1")
     val Back = icon("Back", "M15 5l-7 7 7 7")
     val ChevronRight = icon("ChevronRight", "M9 5l7 7-7 7")
     val Lock =
