@@ -27,8 +27,27 @@ android {
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
 
+    // REQ-36.1: the release key is never in the repository. Without it the release APK is unsigned.
+    val signing =
+        ReleaseSigning.read(rootDir, { logger.warn("w: $it") }) { name ->
+            providers.environmentVariable(name).orElse(providers.gradleProperty(name)).orNull
+        }
+    if (signing != null) {
+        signingConfigs.create("release") {
+            storeFile = signing.storeFile
+            storePassword = signing.storePassword
+            keyAlias = signing.keyAlias
+            keyPassword = signing.keyPassword
+            // minSdk 29 reads v2 and v3, so the older JAR signature is not needed.
+            enableV1Signing = false
+            enableV2Signing = true
+            enableV3Signing = true
+        }
+    }
+
     buildTypes {
         release {
+            signingConfig = signingConfigs.findByName("release")
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")

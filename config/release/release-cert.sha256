@@ -1,0 +1,2 @@
+# SHA-256 fingerprint of the release key's certificate (REQ-36.1), as shown by: keytool -list -v -keystore <file>
+# Not set yet: a signed APK fails verifyReleaseArtifact until the fingerprint is on a line of its own below.

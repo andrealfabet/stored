@@ -290,7 +290,8 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
 
 - `signingConfigs.release` dibaca dari variabel lingkungan `STORED_KEYSTORE_FILE`, `STORED_KEYSTORE_PASSWORD`,
   `STORED_KEY_ALIAS`, `STORED_KEY_PASSWORD`, atau dari properti dengan nama yang sama di `~/.gradle/gradle.properties`
-  (di luar repo). Bila salah satu kosong, `release` dibangun tanpa tanda tangan (REQ-36.1).
+  (di luar repo). Bila salah satu kosong, `release` dibangun tanpa tanda tangan (REQ-36.1). `ReleaseSigning` di
+  `buildSrc` menyebut nama yang kosong bila hanya sebagian terisi, dan menolak keystore di dalam repo.
 - Kunci: RSA 4096, masa berlaku 30 tahun, dibuat pengguna dengan `keytool` (perintah di `docs/release.md`). Skema
   tanda tangan v2 dan v3; v1 dimatikan (minSdk 29). Sidik jari SHA-256 sertifikat di-commit ke
   `config/release/release-cert.sha256`.
