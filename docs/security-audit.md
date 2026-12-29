@@ -248,4 +248,5 @@ Dikumpulkan dari security.md dan bagian batasan di design.md setiap spec.
   PIN, backup, import, dan buka kunci.
 - Pemindaian window berbasis teks, bukan analisis kode penuh.
 - Pemindaian kerentanan hanya mengenali yang sudah diterbitkan, dan bisa melewatkan kode yang terbungkus di dalam library.
-- Tanda tangan APK rilis belum bisa diperiksa sampai kunci rilis dibuat (STR-36).
+- Sidik jari kunci rilis sudah tercatat (STR-38), tetapi APK yang ditandatangani kunci itu baru diperiksa saat rilis
+  pertama.
