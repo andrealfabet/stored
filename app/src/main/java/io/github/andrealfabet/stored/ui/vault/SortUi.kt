@@ -9,7 +9,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
@@ -82,7 +81,7 @@ internal fun SortChip(
     ) {
         Row(
             Modifier
-                .height(36.dp)
+                .heightIn(min = 36.dp)
                 .clip(shape)
                 .background(c.surface)
                 .border(1.dp, c.line, shape)

@@ -3,7 +3,7 @@ package io.github.andrealfabet.stored.ui.lock
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
@@ -34,6 +34,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.andrealfabet.stored.R
+import io.github.andrealfabet.stored.ui.designsystem.FillOrScrollColumn
 import io.github.andrealfabet.stored.ui.designsystem.PinDots
 import io.github.andrealfabet.stored.ui.designsystem.PinKeypad
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
@@ -61,12 +62,12 @@ fun LockScreen(
     LaunchedEffect(state.rejections) {
         if (state.rejections > 0) haptics.performHapticFeedback(HapticFeedbackType.Reject)
     }
-    Column(
+    FillOrScrollColumn(
         Modifier
             .fillMaxSize()
             .background(c.background)
-            .safeDrawingPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 88.dp, bottom = 40.dp),
+            .safeDrawingPadding(),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 88.dp, bottom = 40.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         StoredMark(64.dp)

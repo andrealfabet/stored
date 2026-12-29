@@ -11,7 +11,6 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
@@ -265,7 +264,7 @@ private fun EditorTopBar(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(64.dp)
+            .heightIn(min = 64.dp)
             .padding(horizontal = 4.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -275,7 +274,6 @@ private fun EditorTopBar(
             title,
             style = StoredTheme.typography.title,
             color = c.ink,
-            maxLines = 1,
             modifier = Modifier.weight(1f).semantics { heading() },
         )
         Box(
@@ -288,7 +286,7 @@ private fun EditorTopBar(
         ) {
             Box(
                 Modifier
-                    .height(40.dp)
+                    .heightIn(min = 40.dp)
                     .clip(StoredTheme.shapes.small)
                     .background(if (canSave) c.amber else c.field)
                     .padding(horizontal = 18.dp),

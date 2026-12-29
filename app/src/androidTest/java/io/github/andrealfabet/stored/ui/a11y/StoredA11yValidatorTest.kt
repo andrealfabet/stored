@@ -17,12 +17,14 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.test.isRoot
+import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.tryPerformAccessibilityChecks
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.filters.SdkSuppress
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import io.github.andrealfabet.stored.ui.designsystem.secure.SecureDialog
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -43,7 +45,7 @@ class StoredA11yValidatorTest {
         }
         val error =
             assertThrows(AssertionError::class.java) {
-                compose.onNode(isRoot()).tryPerformAccessibilityChecks()
+                compose.onAllNodes(isRoot()).onFirst().tryPerformAccessibilityChecks()
             }
         // The rule checks again after the test, so the bad element has to go.
         compose.runOnIdle { shown = false }
@@ -84,6 +86,18 @@ class StoredA11yValidatorTest {
     fun lowTextContrastFails() {
         assertFinds("TextContrastCheck") {
             Text("Teks pudar sekali", color = Color(0xFFCCCCCC), fontSize = 16.sp)
+        }
+    }
+
+    /** A dialog is a window that does not start at the screen's corner. */
+    @Test
+    fun lowTextContrastInADialogFails() {
+        assertFinds("text=Teks pudar di dialog") {
+            SecureDialog(onDismissRequest = {}) {
+                Box(Modifier.background(Color.White).padding(40.dp)) {
+                    Text("Teks pudar di dialog", color = Color(0xFFCCCCCC), fontSize = 16.sp)
+                }
+            }
         }
     }
 

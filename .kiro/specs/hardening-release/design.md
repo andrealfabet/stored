@@ -254,6 +254,9 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
   jadi diperiksa sendiri dari semantics Compose; kontras dibaca ATF dari gambar layar dan hanya menghasilkan
   peringatan, jadi peringatan kontras ikut menggagalkan test. `StoredA11yValidatorTest` membuktikan keempat jenis temuan
   benar-benar gagal. Warna teks di field tidak terbaca dari gambar, jadi diuji `StoredColorsContrastTest`.
+- Kontras di dialog (35.2): sesaat setelah dialog terbuka, posisi elemen bisa masih dihitung dari sudut jendela dialog,
+  bukan dari sudut layar, sehingga gambar bawaan ATF dibaca di sebelah teksnya. `StoredA11yValidator` membuat gambarnya
+  sendiri sesuai posisi yang dilaporkan. Test `lowTextContrastInADialogFails` menjaganya.
 - Pengecualian hanya di satu file, `A11yExceptions.kt`, lewat `setSuppressingResultMatcher` dengan matcher sempit per
   elemen (tag test + jenis pemeriksaan) dan komentar alasan yang merujuk keputusan desain. Tidak ada pemeriksaan yang
   dimatikan global.
@@ -261,9 +264,11 @@ instrumented API 29 dan 36) dan `security.yml` (REQ-36.4).
   pilih, urutkan, popup "Lihat password", form tambah/edit, riwayat, Pengaturan, ganti PIN, pilihan waktu (bottom
   sheet), backup, import, dialog Batalkan import, dialog hapus vault, "Tentang Stored". Layar yang belum punya test
   layar mendapat satu test (`EmptyVaultScreen`, `BiometricOfferScreen`, layar "Tentang").
-- `LargeFontTest`: setiap layar di atas dirender dengan `DeviceConfigurationOverride.FontScale(2f)`. Untuk setiap tombol
+- `LargeFontTest`: setiap layar di atas dirender dengan `fontScale = 2f` di konfigurasi activity (bukan
+  `DeviceConfigurationOverride.FontScale`, yang tidak sampai ke jendela dialog), lalu dikembalikan. Untuk setiap tombol
   aksi utama, test memanggil `performScrollTo()` bila perlu lalu `assertIsDisplayed()` dan memeriksa bahwa batasnya
-  tidak terpotong oleh induknya. Teks panjang harus berada dalam wadah yang bisa digulir (REQ-35.2).
+  tidak terpotong oleh induknya. Teks panjang harus berada dalam wadah yang bisa digulir (REQ-35.2). Test juga gagal
+  bila teks terpotong atau patah di tengah kata.
 - Aturan yang sudah disetujui tetap diuji oleh test lama dan tidak boleh hilang saat test dipindah: field password
   tersembunyi tidak terbaca, popup tanpa live region, aksi kustom "Pindah ke atas"/"Pindah ke bawah" (REQ-35.4).
 - `docs/accessibility-audit.md`: tabel per layar (urutan fokus, label, aksi kustom, pengumuman pesan, huruf 200%),
@@ -421,7 +426,7 @@ dan membuat ulang Baseline Profile.
 
 ### ADR-43 Pemeriksaan aksesibilitas di semua Compose UI test
 - **Pilihan:** `ui-test-junit4-accessibility` + `enableAccessibilityChecks()` lewat satu helper; huruf 200% lewat
-  `DeviceConfigurationOverride.FontScale`.
+  `fontScale` di konfigurasi activity (lihat bagian 6).
 - **Konsekuensi:** test lama bisa gagal karena temuan nyata; perbaikan yang tidak mengubah tampilan dikerjakan di spec
   ini, sisanya diusulkan (REQ-35.5). ATF tidak menggantikan pemeriksaan TalkBack manual.
 

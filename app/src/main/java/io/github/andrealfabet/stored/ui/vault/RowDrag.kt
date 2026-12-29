@@ -59,7 +59,7 @@ internal fun LiftedRow(
     Row(
         modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(entryRowHeight())
             .lifted(top, c.ink)
             .background(c.surface)
             .padding(start = 22.dp, end = 16.dp),
@@ -87,7 +87,7 @@ internal fun DropSlot() {
     Box(
         Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(entryRowHeight())
             .padding(horizontal = 8.dp, vertical = 6.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(c.background)

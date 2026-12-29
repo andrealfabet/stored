@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -115,7 +116,7 @@ internal fun EntryRowItem(
     // The tree stays the same whether lifted or not, so the gesture that lifted the row keeps running.
     Box(modifier.fillMaxWidth().testTag(entryRowTag(row.id))) {
         Column(Modifier.fillMaxWidth().clip(shape).background(c.surface)) {
-            Box(Modifier.fillMaxWidth().height(72.dp)) { if (lifted) DropSlot() }
+            Box(Modifier.fillMaxWidth().height(entryRowHeight())) { if (lifted) DropSlot() }
             if (!last) {
                 Box(
                     Modifier
@@ -168,7 +169,7 @@ private fun RowContent(
     Row(
         Modifier
             .fillMaxWidth()
-            .height(72.dp)
+            .height(entryRowHeight())
             .background(background)
             .onGloballyPositioned { coordinates[0] = it }
             .pointerInput(Unit) {
@@ -360,7 +361,7 @@ private fun CopiedMark() {
     val c = StoredTheme.colors
     Row(
         Modifier
-            .height(28.dp)
+            .heightIn(min = 28.dp)
             .clip(RoundedCornerShape(14.dp))
             .background(c.amber)
             .padding(start = 8.dp, end = 10.dp),

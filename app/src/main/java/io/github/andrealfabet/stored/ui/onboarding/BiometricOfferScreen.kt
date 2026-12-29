@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -25,6 +26,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import io.github.andrealfabet.stored.R
 import io.github.andrealfabet.stored.ui.designsystem.ButtonVariant
+import io.github.andrealfabet.stored.ui.designsystem.FillOrScrollColumn
 import io.github.andrealfabet.stored.ui.designsystem.NoteTone
 import io.github.andrealfabet.stored.ui.designsystem.StoredButton
 import io.github.andrealfabet.stored.ui.designsystem.StoredIcons
@@ -41,12 +43,12 @@ fun BiometricOfferScreen(
     val c = StoredTheme.colors
     val t = StoredTheme.typography
     val idle = state == BiometricOfferState.Offer
-    Column(
+    FillOrScrollColumn(
         Modifier
             .fillMaxSize()
             .background(c.background)
-            .safeDrawingPadding()
-            .padding(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp),
+            .safeDrawingPadding(),
+        contentPadding = PaddingValues(start = 24.dp, end = 24.dp, top = 40.dp, bottom = 24.dp),
     ) {
         Text(stringResource(R.string.onboarding_step_2).uppercase(), style = t.label, color = c.ink3)
         Box(
