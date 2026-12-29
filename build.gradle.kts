@@ -52,8 +52,14 @@ dependencyCheck {
 subprojects {
     configurations.configureEach {
         if (name == "androidLintTool") {
-            // CVE-2020-13956, CVE-2025-48924
-            resolutionStrategy.force("org.apache.httpcomponents:httpclient:4.5.14", "org.apache.commons:commons-lang3:3.22.0")
+            // CVE-2020-13956, CVE-2025-48924; Bouncy Castle as in the buildscript block above
+            resolutionStrategy.force(
+                "org.apache.httpcomponents:httpclient:4.5.14",
+                "org.apache.commons:commons-lang3:3.22.0",
+                "org.bouncycastle:bcprov-jdk18on:1.87",
+                "org.bouncycastle:bcpkix-jdk18on:1.87",
+                "org.bouncycastle:bcutil-jdk18on:1.87",
+            )
         }
         if (name.contains("ksp", ignoreCase = true) || name.contains("AnnotationProcessor")) {
             // Room and Hilt check queries with this SQLite at build time.

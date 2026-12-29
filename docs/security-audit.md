@@ -143,7 +143,7 @@ Senin.
 
 | Butir | Bukti | Status | Catatan |
 | --- | --- | --- | --- |
-| Kerentanan dependensi dan plugin Gradle (REQ-34.8) | Dependency Review dan OWASP Dependency-Check (C) | Sebagian | 15 pengecualian sampai 31 Maret 2027 di `config/security/dependency-check-suppressions.xml`. Bouncy Castle 1.80.2 bawaan AGP (CVE-2026-8763, CVE-2026-13506, CVE-2026-12860; hanya alat build) dinaikkan ke 1.87. SQLite di dalam SQLCipher, Gradle, dan AGP dicek manual sebelum rilis |
+| Kerentanan dependensi dan plugin Gradle (REQ-34.8) | Dependency Review dan OWASP Dependency-Check (C) | Sebagian | 15 pengecualian sampai 31 Maret 2027 di `config/security/dependency-check-suppressions.xml`. Bouncy Castle 1.80.2 bawaan AGP (CVE-2026-8763, CVE-2026-13506, CVE-2026-12860; hanya alat build, termasuk Android Lint) dinaikkan ke 1.87. SQLite di dalam SQLCipher, Gradle, dan AGP dicek manual sebelum rilis |
 | Integritas artefak dan wrapper (REQ-34.9) | `gradle/verification-metadata.xml`, `distributionSha256Sum`, `wrapper-validation` (J) | Terbukti | Checksum yang dirusak menggagalkan build, dicoba 29 Desember 2026 pada artefak bertanda tangan dan yang tidak |
 | Analisis kode Kotlin (REQ-34.10) | CodeQL `security-extended`, gagal mulai tingkat 7.0 (C) | Terbukti | PR hanya memindai baris yang berubah; seluruh kode dipindai saat push ke branch utama dan setiap Senin. Temuan di bawah 7.0 hanya tampil di code scanning |
 | Tidak ada rahasia di repo (REQ-34.11) | gitleaks (C) | Terbukti | PR dan push memindai commit baru; seluruh riwayat setiap Senin. Seluruh riwayat bersih pada 29 Desember 2026 |
