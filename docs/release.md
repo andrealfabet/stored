@@ -78,6 +78,8 @@ Contoh di bawah memakai versi 1.0.0.
 - [ ] Macrobenchmark dijalankan dan hasilnya dicatat di `docs/perf/`. Angka emulator tidak membuktikan target di HP;
       cold start dan scroll diukur manual di perangkat acuan.
 - [ ] Daftar periksa TalkBack di `docs/accessibility-audit.md` diulang untuk layar yang berubah.
+- [ ] Di perangkat acuan, daftarkan sidik jari **baru**: Stored menolak sidik jari, meminta PIN, dan PIN tetap bekerja
+      (`docs/security-audit.md`, T4).
 - [ ] Temuan terbuka di `docs/security-audit.md` ditinjau.
 - [ ] Versi SQLite di dalam SQLCipher dicocokkan dengan daftar CVE SQLite (bagian 6).
 - [ ] Advisory diperiksa manual untuk [Gradle](https://github.com/gradle/gradle/security/advisories) dan Android Gradle

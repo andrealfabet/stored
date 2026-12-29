@@ -136,6 +136,18 @@ setiap butir `.kiro/steering/security.md` ke bukti yang bisa dijalankan ulang, k
 | Tanpa panggilan `Log` di APK release, tanpa rahasia di log | `verifyReleaseArtifact`, detekt `ForbiddenImport` (J), `SecretLeakTest.noSecretLeavesTheApp` (D) | Terbukti | `SecretLeakTest` memeriksa log seluruh perangkat, pada build debug |
 | Field password: keyboard password, tanpa autocorrect dan learning | `FormFieldsTest.passwordFieldAsksForPasswordKeyboardWithoutLearning` (D) | Batasan | Keyboard pihak ketiga bisa mengabaikan permintaan itu |
 
+## Rantai pasok dan CI
+
+Ditambahkan di STR-37. (C) berarti job di `.github/workflows/security.yml`: di setiap PR, push ke branch utama, dan setiap
+Senin.
+
+| Butir | Bukti | Status | Catatan |
+| --- | --- | --- | --- |
+| Kerentanan dependensi dan plugin Gradle (REQ-34.8) | Dependency Review dan OWASP Dependency-Check (C) | Sebagian | 15 pengecualian sampai 31 Maret 2027 di `config/security/dependency-check-suppressions.xml`. SQLite di dalam SQLCipher, Gradle, dan AGP dicek manual sebelum rilis |
+| Integritas artefak dan wrapper (REQ-34.9) | `gradle/verification-metadata.xml`, `distributionSha256Sum`, `wrapper-validation` (J) | Terbukti | Checksum yang dirusak menggagalkan build, dicoba 29 Desember 2026 pada artefak bertanda tangan dan yang tidak |
+| Analisis kode Kotlin (REQ-34.10) | CodeQL `security-extended`, gagal mulai tingkat 7.0 (C) | Terbukti | Temuan di bawah 7.0 hanya tampil di code scanning |
+| Tidak ada rahasia di repo (REQ-34.11) | gitleaks (C) | Terbukti | PR dan push memindai commit baru; seluruh riwayat setiap Senin. Seluruh riwayat bersih pada 29 Desember 2026 |
+
 ## Temuan
 
 ### T1. Kalibrasi Argon2id PIN memilih biaya di bawah target bila perangkat sibuk (sedang)
@@ -234,5 +246,5 @@ Dikumpulkan dari security.md dan bagian batasan di design.md setiap spec.
 - `SecretLeakTest` hanya memeriksa layar yang dijalankannya: buat PIN, tambah, salin, lihat, cari, edit, riwayat, ganti
   PIN, backup, import, dan buka kunci.
 - Pemindaian window berbasis teks, bukan analisis kode penuh.
-- Pemindaian kerentanan dependensi dan rahasia di repo belum ada; keduanya masuk STR-37.
+- Pemindaian kerentanan hanya mengenali yang sudah diterbitkan, dan bisa melewatkan kode yang terbungkus di dalam library.
 - Tanda tangan APK rilis belum bisa diperiksa sampai kunci rilis dibuat (STR-36).

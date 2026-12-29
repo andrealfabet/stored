@@ -1,6 +1,6 @@
 name: Security
 
-# Scans for known vulnerabilities (REQ-34.8, ADR-42). Accepted findings are in config/security/.
+# Known vulnerabilities, code analysis and committed secrets (REQ-34.8, REQ-34.10, REQ-34.11, ADR-42).
 on:
   pull_request:
   push:
@@ -85,3 +85,54 @@ jobs:
           name: dependency-check-report
           path: build/reports/dependency-check/
           retention-days: 14
+
+  codeql:
+    name: CodeQL
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    permissions:
+      contents: read
+      # Uploads the findings to code scanning.
+      security-events: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: "21"
+      - uses: gradle/actions/setup-gradle@v6
+      - uses: github/codeql-action/init@v4
+        with:
+          languages: java-kotlin
+          build-mode: manual
+          queries: security-extended
+      - name: Build for the analysis
+        # CodeQL watches the compiler, so nothing may come from a cache or an older daemon.
+        run: ./gradlew assembleDebug --no-daemon --no-build-cache --no-configuration-cache --rerun-tasks --stacktrace
+      - uses: github/codeql-action/analyze@v4
+        with:
+          category: /language:java-kotlin
+          output: sarif
+      - name: Fail on high and critical findings
+        run: python3 .github/scripts/check_sarif.py sarif 7.0
+
+  gitleaks:
+    name: gitleaks
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # Reads which commits belong to the PR.
+      pull-requests: read
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: gitleaks/gitleaks-action@v3
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+          GITLEAKS_VERSION: 8.30.1
+          GITLEAKS_ENABLE_COMMENTS: "false"
