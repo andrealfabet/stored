@@ -81,8 +81,7 @@ Contoh di bawah memakai versi 1.0.0.
 - [ ] Temuan terbuka di `docs/security-audit.md` ditinjau.
 - [ ] Advisory diperiksa manual untuk [Gradle](https://github.com/gradle/gradle/security/advisories) dan Android Gradle
       Plugin ([catatan rilis](https://developer.android.com/build/releases/gradle-plugin)).
-- [ ] Bila ada dependensi yang berubah dan `gradle/verification-metadata.xml` sudah ada (task 37.1), metadata
-      diperbarui dan perubahannya ditinjau.
+- [ ] Bila ada dependensi yang berubah, metadata verifikasi diperbarui (bagian 5) dan perubahannya ditinjau.
 
 Perbaikan temuan QA dikerjakan di feature branch asalnya, lalu PR ulang ke `release/1.0` dan ke `develop`.
 
@@ -148,3 +147,25 @@ Isi `STORED_KEYSTORE_FILE` (path absolut di luar repo), `STORED_KEYSTORE_PASSWOR
 ```
 
 Tanpa keempat nilai itu, APK release tetap bisa dibangun tanpa tanda tangan untuk diperiksa, tetapi bukan artefak rilis.
+
+## 5. Memperbarui verifikasi dependensi
+
+Setiap artefak yang diunduh Gradle dicocokkan dengan SHA-256 dan, bila ditandatangani, dengan kunci penerbitnya di
+`gradle/verification-metadata.xml` dan `gradle/verification-keyring.keys` (REQ-34.9). Setelah menaikkan versi library,
+plugin, atau Gradle, jalankan dua perintah ini berurutan. Perintah pertama mencatat SHA-256 semua artefak; tanpa itu,
+artefak bertanda tangan hanya dicatat tanda tangannya.
+
+```bash
+T="check assembleDebug assembleDebugAndroidTest :buildSrc:check assembleRelease verifyReleaseArtifact :benchmark:assemble"
+./gradlew --write-verification-metadata sha256 $T --no-configuration-cache
+./gradlew --write-verification-metadata pgp,sha256 --export-keys $T --no-configuration-cache
+```
+
+- Bila perintah kedua tidak menemukan kunci penerbit baru, ubah sementara `<key-servers enabled="false"/>` menjadi
+  `true`, ulangi, lalu kembalikan.
+- Bila versi Android Gradle Plugin berubah, `aapt2` untuk Linux ditambahkan manual karena Windows hanya mengunduh versi
+  Windows. Ambil checksum-nya dari
+  `https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/<versi>/aapt2-<versi>-linux.jar.sha256`.
+- Tinjau diff-nya: hanya library yang memang dinaikkan yang boleh berubah. Checksum yang berubah pada versi yang sama
+  berarti artefaknya diganti; jangan diterima sebelum penyebabnya jelas. Hapus entri versi lama.
+- Bila versi Gradle berubah, perbarui juga `distributionSha256Sum` dari https://gradle.org/release-checksums/.

@@ -83,6 +83,9 @@ Banned dependencies (tech.md): `androidx.security:security-crypto`, `net.zetetic
 `config/security/banned-dependencies.txt`. Every library, transitive ones included, also needs its licence in
 `config/licenses/licenses.txt`, or `:app:generateLicenseNotices` fails the build (shown in "Tentang Stored").
 
+Dependency verification is on: `gradle/verification-metadata.xml` holds the SHA-256 and signing key of every artifact, and an
+unknown or changed one fails the build. After a version change follow `docs/release.md` section 5 and review the diff.
+
 ## Architecture
 
 Packages under `app/src/main/java/io/github/andrealfabet/stored/`:
