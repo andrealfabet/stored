@@ -1,0 +1,6 @@
+# Committed secrets (REQ-34.11): gitleaks' own rules, with nothing allowed. Test vectors, fake test data and the
+# benchmark's sample vault do not match them. Add an allowlist entry only for one file and one rule, with a reason.
+title = "Stored"
+
+[extend]
+useDefault = true

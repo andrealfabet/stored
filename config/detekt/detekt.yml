@@ -1,0 +1,76 @@
+# Only overrides on top of detekt's default config (buildUponDefaultConfig = true).
+style:
+  ForbiddenImport:
+    active: true
+    imports:
+      - value: 'android.util.Log'
+        reason: 'No logging of vault data (REQ-8.5). Use a debug-only logger that never receives secrets.'
+      - value: 'android.widget.Toast'
+        reason: 'Toasts are shown outside the FLAG_SECURE window. Use StoredSnackbar or inline text (REQ-34.5).'
+      - value: 'androidx.compose.ui.window.Dialog'
+        reason: 'Use SecureDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.ui.window.Popup'
+        reason: 'Use SecurePopup from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.AlertDialog'
+        reason: 'Use SecureAlertDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.BasicAlertDialog'
+        reason: 'Use SecureAlertDialog from ui.designsystem.secure (REQ-7.2).'
+      - value: 'androidx.compose.material3.ModalBottomSheet'
+        reason: 'Use SecureBottomSheet from ui.designsystem.secure (REQ-7.2).'
+      # Not used by Stored. Each opens a window of its own, which SecureWindowCoverageTest would not see (audit T3).
+      - value: 'androidx.compose.material3.DropdownMenu'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.ExposedDropdownMenuBox'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.DatePickerDialog'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.TimePickerDialog'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.TooltipBox'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.ModalWideNavigationRail'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.ExpandedFullScreenSearchBar'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.material3.ExpandedDockedSearchBar'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.compose.foundation.BasicTooltipBox'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'android.app.Dialog'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'android.app.AlertDialog'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'android.widget.PopupWindow'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'android.widget.PopupMenu'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.appcompat.app.AlertDialog'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+      - value: 'androidx.fragment.app.DialogFragment'
+        reason: 'Opens a window without FLAG_SECURE. Add a wrapper to ui.designsystem.secure first (REQ-7.2).'
+    excludes:
+      - '**/ui/designsystem/secure/**'
+  MagicNumber:
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/sharedTest/**'
+      - '**/ui/designsystem/**'
+  UnusedPrivateMember:
+    ignoreAnnotated:
+      - 'Preview'
+naming:
+  FunctionNaming:
+    ignoreAnnotated:
+      - 'Composable'
+complexity:
+  TooManyFunctions:
+    excludes:
+      - '**/test/**'
+      - '**/androidTest/**'
+      - '**/sharedTest/**'
+  LongParameterList:
+    ignoreAnnotated:
+      - 'Composable'
+      # Wire-format classes mirror a fixed file layout (keys.json, backup files).
+      - 'Serializable'

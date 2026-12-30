@@ -35,7 +35,8 @@ Tidak bisa dijamin (tulis di design.md sebagai batasan):
 
 ## PIN dan percobaan gagal
 - PIN minimal 6 digit, boleh lebih panjang.
-- Setelah 5 kali salah: jeda 30 detik, berlipat dua setiap gagal berikutnya.
+- Setelah 3 kali salah: jeda 30 detik, berlipat dua setiap gagal berikutnya. Jeda tetap berlaku walaupun opsi hapus vault aktif.
+- Kegagalan sidik jari tidak dihitung sebagai percobaan PIN gagal; batasnya diatur sistem Android.
 - Opsi (default mati): hapus vault setelah 10 kali gagal berturut-turut, dengan peringatan jelas saat diaktifkan.
 - Argon2id untuk PIN: kalibrasi agar sekitar 300-500 ms di perangkat menengah; simpan parameternya.
 

@@ -1,0 +1,6 @@
+<resources>
+    <style name="Theme.Stored" parent="android:Theme.Material.Light.NoActionBar">
+        <item name="android:windowBackground">@color/stored_background</item>
+    </style>
+    <color name="stored_background">#F5F5F2</color>
+</resources>

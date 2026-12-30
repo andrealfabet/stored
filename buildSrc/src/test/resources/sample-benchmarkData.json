@@ -1,0 +1,59 @@
+{
+  "context": {
+    "build": {
+      "model": "sdk_gphone16k_x86_64",
+      "fingerprint": "google/sdk_gphone16k_x86_64/emu64xa16k:17/CP31/1:user/dev-keys",
+      "version": { "codename": "REL", "sdk": 37 }
+    },
+    "cpuCoreCount": 4,
+    "memTotalBytes": 4294967296
+  },
+  "benchmarks": [
+    {
+      "name": "unlockWithPin",
+      "className": "io.github.andrealfabet.stored.benchmark.UnlockBenchmark",
+      "metrics": {
+        "stored.unlock.pinKdfSumMs": { "runs": [400, 410, 420, 430, 440, 450, 460, 470, 480, 490] },
+        "stored.unlock.openSumMs": { "runs": [10, 11, 12, 13, 14, 15, 16, 17, 18, 19] },
+        "unlockToFrameMs": { "runs": [40.5, 41, 42, 43, 44, 45, 46, 47, 470, 480] }
+      },
+      "sampledMetrics": {},
+      "profilerOutputs": [
+        { "type": "PerfettoTrace", "label": "Trace Iteration 0", "filename": "unlock_iter000.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 1", "filename": "unlock_iter001.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 2", "filename": "unlock_iter002.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 3", "filename": "unlock_iter003.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 4", "filename": "unlock_iter004.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 5", "filename": "unlock_iter005.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 6", "filename": "unlock_iter006.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 7", "filename": "unlock_iter007.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 8", "filename": "unlock_iter008.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 9", "filename": "unlock_iter009.perfetto-trace" }
+      ]
+    },
+    {
+      "name": "scrollWholeListAndBack",
+      "className": "io.github.andrealfabet.stored.benchmark.ScrollBenchmark",
+      "metrics": { "frameCount": { "runs": [3, 3] } },
+      "sampledMetrics": {
+        "frameDurationCpuMs": { "P50": 5, "runs": [[1, 2, 3], [4, 5, 6]] },
+        "frameOverrunMs": { "P50": 5, "runs": [[-5, -4, 10], [-5, -4, 20]] }
+      },
+      "profilerOutputs": [
+        { "type": "PerfettoTrace", "label": "Trace Iteration 0", "filename": "scroll_iter000.perfetto-trace" },
+        { "type": "PerfettoTrace", "label": "Trace Iteration 1", "filename": "scroll_iter001.perfetto-trace" }
+      ]
+    },
+    {
+      "name": "exportVault",
+      "className": "io.github.andrealfabet.stored.benchmark.BackupBenchmark",
+      "metrics": {
+        "stored.backup.exportSumMs": { "runs": [5000, 6000, 7000, 5000, 5000, 5000, 5000, 5000, 5000, 5000] },
+        "stored.backup.export.calibrateSumMs": { "runs": [2000, 2500, 3000, 2000, 2000, 2000, 2000, 2000, 2000, 2000] },
+        "stored.backup.export.argon2SumMs": { "runs": [1000, 1500, 1500, 1000, 1000, 1000, 1000, 1000, 1000, 1000] }
+      },
+      "sampledMetrics": {},
+      "profilerOutputs": []
+    }
+  ]
+}

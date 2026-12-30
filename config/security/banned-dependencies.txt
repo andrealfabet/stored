@@ -1,0 +1,34 @@
+# Libraries that must never reach the release APK, directly or through another library
+# (REQ-34.3, tech.md, hardening-release design.md 4.3). Checked by :app:checkBannedDependencies.
+#
+# One pattern per line:
+#   group          the group itself and every subgroup (com.example also bans com.example.sdk)
+#   group:name     one module
+#   group:prefix*  every module of the group whose name starts with the prefix
+
+# Deprecated or replaced crypto libraries
+androidx.security:security-crypto
+net.zetetic:android-database-sqlcipher
+
+# Google services, crash reporting and monitoring
+com.google.firebase
+com.google.android.gms
+com.crashlytics
+io.sentry
+com.bugsnag
+com.datadoghq
+
+# Network
+com.squareup.okhttp3
+com.squareup.retrofit2
+io.ktor
+com.android.volley
+
+# Ads, analytics and attribution
+com.google.android.gms:play-services-ads*
+com.facebook
+com.appsflyer
+com.adjust
+com.mixpanel
+com.amplitude
+io.branch

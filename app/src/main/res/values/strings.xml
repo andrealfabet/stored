@@ -1,0 +1,263 @@
+<resources>
+    <string name="app_name">Stored</string>
+
+    <!-- PIN keypad and dots (REQ-10.3): digits are announced by count, never by value. -->
+    <plurals name="pin_dots_entered">
+        <item quantity="one">%d digit dimasukkan</item>
+        <item quantity="other">%d digit dimasukkan</item>
+    </plurals>
+    <string name="pin_dots_empty">Belum ada digit</string>
+    <string name="pin_key_biometric">Buka dengan sidik jari</string>
+    <string name="pin_key_delete">Hapus digit</string>
+
+    <!-- Onboarding step 1 (ui-01, REQ-1). -->
+    <string name="onboarding_step_1">Langkah 1 dari 2</string>
+    <string name="onboarding_step_2">Langkah 2 dari 2</string>
+    <string name="create_pin_title">Buat PIN</string>
+    <string name="confirm_pin_title">Ulangi PIN</string>
+    <string name="create_pin_body">Minimal 6 digit. PIN membuka Stored di perangkat ini dan tidak bisa dipulihkan jika lupa.</string>
+    <string name="confirm_pin_body">Ketik PIN yang sama sekali lagi.</string>
+    <string name="create_pin_hint">Boleh lebih dari 6 digit</string>
+    <string name="create_pin_max">Maksimal 16 digit</string>
+    <string name="pin_mismatch">PIN tidak sama, coba lagi</string>
+    <string name="action_continue">Lanjut</string>
+    <string name="creating_vault">Membuat vault…</string>
+    <string name="create_vault_failed">Vault gagal dibuat. Coba lagi.</string>
+
+    <!-- Onboarding step 2 (ui-02, REQ-2). -->
+    <string name="biometric_offer_title">Buka dengan sidik jari?</string>
+    <string name="biometric_offer_body">Lebih cepat daripada mengetik PIN. PIN tetap menjadi cadangan.</string>
+    <string name="biometric_offer_note">Jika sidik jari baru didaftarkan di perangkat ini, Stored meminta PIN lagi sebelum sidik jari bisa dipakai.</string>
+    <string name="biometric_enable">Aktifkan sidik jari</string>
+    <string name="action_later">Nanti saja</string>
+    <string name="biometric_prompt_enable_title">Aktifkan sidik jari</string>
+    <string name="action_cancel">Batal</string>
+
+    <!-- Lock screen (ui-03, REQ-3). -->
+    <string name="locked_title">Stored terkunci</string>
+    <string name="lock_body_pin">Masukkan PIN</string>
+    <string name="lock_body_pin_or_biometric">Masukkan PIN atau gunakan sidik jari</string>
+    <string name="lock_biometric_prompt_title">Buka Stored</string>
+    <string name="lock_biometric_prompt_use_pin">Pakai PIN</string>
+    <string name="lock_biometric_changed">Sidik jari di perangkat berubah. Masukkan PIN, lalu aktifkan lagi di Pengaturan.</string>
+    <string name="lock_biometric_failed">Sidik jari tidak bisa dipakai saat ini. Masukkan PIN.</string>
+    <string name="lock_verifying">Memeriksa PIN…</string>
+    <plurals name="lock_wrong_pin">
+        <item quantity="one">PIN salah. %d percobaan lagi sebelum jeda.</item>
+        <item quantity="other">PIN salah. %d percobaan lagi sebelum jeda.</item>
+    </plurals>
+    <plurals name="lock_cooldown">
+        <item quantity="one">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+        <item quantity="other">PIN salah %1$d kali. Coba lagi dalam %2$s</item>
+    </plurals>
+    <string name="lock_unavailable">Vault tidak bisa dibuka di perangkat ini.</string>
+
+    <!-- Empty vault (ui-05, REQ-10.2). -->
+    <string name="vault_empty_title">Vault masih kosong</string>
+    <string name="vault_empty_body">Tambahkan entri pertama. Setelah itu, ketuk entri untuk menyalin password, ketuk dua kali untuk melihatnya, geser ke kiri untuk mengedit, dan geser ke kanan untuk menghapus.</string>
+    <string name="vault_add_entry">Tambah entri</string>
+    <string name="settings">Pengaturan</string>
+
+    <!-- Settings, Security section (ui-11, REQ-9). -->
+    <string name="action_back">Kembali</string>
+    <string name="settings_section_security">Keamanan</string>
+    <string name="settings_biometric">Buka dengan sidik jari</string>
+    <string name="settings_biometric_unavailable">Tidak ada sidik jari terdaftar di perangkat ini</string>
+    <string name="settings_change_pin">Ganti PIN</string>
+    <string name="settings_auto_lock">Kunci otomatis</string>
+    <string name="settings_auto_lock_hint">Saat di latar belakang</string>
+    <string name="auto_lock_immediate">Langsung</string>
+    <string name="auto_lock_30s">30 detik</string>
+    <string name="auto_lock_1m">1 menit</string>
+    <string name="auto_lock_5m">5 menit</string>
+    <string name="settings_clipboard_clear">Hapus clipboard</string>
+    <string name="settings_clipboard_clear_hint">Setelah password disalin</string>
+    <string name="clipboard_clear_15s">15 detik</string>
+    <string name="clipboard_clear_30s">30 detik</string>
+    <string name="clipboard_clear_60s">60 detik</string>
+    <string name="settings_wipe_after_ten">Hapus vault setelah 10 kali gagal</string>
+    <string name="settings_wipe_after_ten_off">Mati. Jika aktif, data hilang permanen.</string>
+    <string name="wipe_after_ten_confirm_title">Hapus vault setelah 10 kali gagal?</string>
+    <string name="wipe_after_ten_confirm_body">Jika PIN salah 10 kali berturut-turut, semua entri, riwayat, dan kunci Stored di perangkat ini dihapus permanen. Data tidak bisa dipulihkan, kecuali dari file backup.</string>
+    <string name="wipe_after_ten_confirm_action">Aktifkan</string>
+    <string name="change_pin_old_title">PIN lama</string>
+    <string name="change_pin_old_body">Masukkan PIN yang dipakai sekarang.</string>
+    <string name="change_pin_new_title">PIN baru</string>
+    <string name="change_pin_new_body">Minimal 6 digit. PIN baru tidak bisa dipulihkan jika lupa.</string>
+    <string name="change_pin_confirm_title">Ulangi PIN baru</string>
+    <string name="change_pin_saving">Menyimpan PIN baru…</string>
+    <string name="change_pin_failed">PIN tidak bisa diganti. Coba lagi.</string>
+    <string name="settings_wipe_after_ten_on">Aktif. Vault dihapus permanen setelah 10 kali PIN salah.</string>
+    <string name="field_show_password">Tampilkan password</string>
+    <string name="field_hide_password">Sembunyikan password</string>
+    <string name="editor_title_new">Tambah entri</string>
+    <string name="editor_title_edit">Edit entri</string>
+    <string name="editor_save_failed">Entri belum tersimpan. Coba simpan lagi.</string>
+    <string name="action_save">Simpan</string>
+    <string name="field_title">Judul</string>
+    <string name="field_url">URL</string>
+    <string name="field_username">Username</string>
+    <string name="field_password">Password</string>
+    <string name="editor_load_failed">Entri tidak bisa dibuka. Password tidak bisa dibaca.</string>
+    <string name="editor_copy_username">Salin username</string>
+    <string name="editor_copy_url">Salin URL</string>
+    <string name="editor_history_note">Password lama tetap tersimpan di riwayat.</string>
+    <string name="editor_version_line">Versi %1$d · diubah %2$s</string>
+    <string name="editor_discard_title">Buang perubahan?</string>
+    <string name="editor_discard_body">Perubahan yang belum disimpan akan hilang.</string>
+    <string name="editor_discard_action">Buang</string>
+    <string name="editor_delete">Hapus entri</string>
+    <string name="editor_delete_title">Hapus %1$s?</string>
+    <string name="editor_delete_body">Entri ini dan riwayat versinya dihapus. Kamu bisa mengurungkannya sesaat dari daftar.</string>
+    <string name="editor_delete_action">Hapus</string>
+    <string name="editor_delete_failed">Entri belum terhapus. Coba lagi.</string>
+    <string name="vault_add">Tambah</string>
+    <string name="entry_no_username">Tanpa username</string>
+    <string name="search_label">Cari</string>
+    <string name="search_hint">Cari judul, URL, atau username</string>
+    <string name="search_clear">Kosongkan pencarian</string>
+    <string name="search_no_match">Tidak ada entri yang cocok</string>
+    <string name="entry_copy_password">Salin password %1$s</string>
+    <string name="entry_copied">Disalin</string>
+    <string name="entry_copied_announce">Password %1$s disalin</string>
+    <string name="copy_read_failed">Password tidak bisa dibaca</string>
+    <string name="reveal_action">Lihat password</string>
+    <string name="row_edit">Edit</string>
+    <string name="row_delete">Hapus</string>
+    <string name="undo_deleted_one">%1$s dihapus</string>
+    <string name="undo_deleted_unknown">Entri dihapus</string>
+    <string name="undo_action">Urungkan</string>
+    <plurals name="undo_deleted_many">
+        <item quantity="other">%1$d entri dihapus</item>
+    </plurals>
+    <string name="select_cancel">Batal pilih</string>
+    <string name="sort_chip">Urutan: %1$s</string>
+    <string name="sort_chip_label">Ubah urutan, saat ini %1$s</string>
+    <string name="sort_title">Urutkan daftar</string>
+    <string name="sort_az">A–Z</string>
+    <string name="sort_az_note">Berdasarkan judul</string>
+    <string name="sort_za">Z–A</string>
+    <string name="sort_za_note">Berdasarkan judul, terbalik</string>
+    <string name="sort_recent">Terakhir diubah</string>
+    <string name="sort_recent_note">Entri yang baru diedit di atas</string>
+    <string name="sort_manual">Manual</string>
+    <string name="sort_manual_note">Atur sendiri: tekan lama, lalu seret</string>
+    <string name="order_changed">Urutan diubah ke Manual</string>
+    <string name="move_up">Pindah ke atas</string>
+    <string name="move_down">Pindah ke bawah</string>
+    <string name="move_announce">%1$s di posisi %2$d</string>
+    <string name="reorder_hint">Seret ke atas atau ke bawah, lalu lepas</string>
+    <string name="sort_footer">Pilihan ini diingat. Urutan manual ikut tersimpan di backup.</string>
+    <plurals name="select_count">
+        <item quantity="other">%1$d dipilih</item>
+    </plurals>
+    <string name="select_all">Pilih semua</string>
+    <string name="select_row">Pilih %1$s</string>
+    <plurals name="select_delete">
+        <item quantity="other">Hapus %1$d entri</item>
+    </plurals>
+    <plurals name="select_delete_title">
+        <item quantity="other">Hapus %1$d entri?</item>
+    </plurals>
+    <plurals name="select_delete_body">
+        <item quantity="other">%1$d entri dan riwayat versinya dihapus. Kamu bisa mengurungkannya sesaat dari daftar.</item>
+    </plurals>
+    <plurals name="reveal_length">
+        <item quantity="other">%1$d karakter</item>
+    </plurals>
+    <plurals name="reveal_meta">
+        <item quantity="other">%1$s · %2$d karakter</item>
+    </plurals>
+    <string name="reveal_password">Password</string>
+    <string name="reveal_group">%1$d–%2$d</string>
+    <string name="reveal_legend_upper">Huruf besar</string>
+    <string name="reveal_legend_lower">huruf kecil</string>
+    <string name="reveal_legend_digit">Angka</string>
+    <string name="reveal_legend_symbol">Simbol</string>
+    <string name="reveal_countdown">Tertutup otomatis dalam %1$d:%2$02d · layar tetap menyala</string>
+    <string name="reveal_copy">Salin</string>
+    <string name="reveal_close">Tutup</string>
+    <string name="history_title">Riwayat versi</string>
+    <string name="history_version">Versi %1$d</string>
+    <string name="history_current">Saat ini</string>
+    <string name="history_created">Dibuat</string>
+    <string name="history_changed_title">Judul diubah</string>
+    <string name="history_changed_url">URL diubah</string>
+    <string name="history_changed_username">Username diubah</string>
+    <string name="history_changed_password">Password diubah</string>
+    <string name="history_unreadable">Password tidak bisa dibaca</string>
+    <string name="history_restored_from">Dipulihkan dari versi %1$d</string>
+    <string name="history_diff">%1$s: %2$s → %3$s</string>
+    <string name="history_diff_spoken">%1$s: %2$s menjadi %3$s</string>
+    <string name="history_empty_value">(kosong)</string>
+    <string name="history_note">Memulihkan versi lama membuat versi baru. Riwayat tidak pernah ditimpa, dan password lama tidak pernah ditampilkan di sini.</string>
+    <string name="history_restore">Pulihkan</string>
+    <string name="history_restore_label">Pulihkan versi %1$d</string>
+    <plurals name="history_restored_message">
+        <item quantity="other">Versi %1$d dipulihkan</item>
+    </plurals>
+    <plurals name="history_same_message">
+        <item quantity="other">Versi %1$d sama dengan versi saat ini</item>
+    </plurals>
+    <string name="history_failed_message">Versi belum dipulihkan. Coba lagi.</string>
+    <string name="settings_section_data">Data</string>
+    <string name="settings_backup">Backup vault</string>
+    <string name="settings_backup_hint">Ekspor terenkripsi ke file .stored</string>
+    <string name="settings_import">Import backup</string>
+    <string name="settings_import_hint">Pulihkan vault dari file .stored</string>
+    <string name="backup_title">Backup vault</string>
+    <string name="backup_intro_start">Semua entri beserta riwayat versinya diekspor ke satu file </string>
+    <string name="backup_intro_end"> yang terenkripsi.</string>
+    <string name="backup_password">Password backup</string>
+    <string name="backup_password_hint">Minimal 12 karakter, berbeda dari PIN.</string>
+    <string name="backup_password_repeat">Ulangi password backup</string>
+    <string name="backup_match">Cocok</string>
+    <string name="backup_warning">Password backup tidak bisa dipulihkan. Tanpa password ini, file backup tidak bisa dibuka oleh siapa pun, termasuk Stored.</string>
+    <string name="backup_confirm">Saya sudah menyimpan password backup ini di tempat aman</string>
+    <string name="backup_save">Pilih lokasi dan simpan</string>
+    <string name="backup_working">Membuat backup…</string>
+    <string name="backup_saved">Backup tersimpan</string>
+    <string name="backup_failed">Backup gagal dibuat. Coba lagi.</string>
+    <string name="backup_unreadable">Backup gagal: ada data yang tidak bisa dibaca.</string>
+    <string name="backup_same_as_pin">Password backup harus berbeda dari PIN.</string>
+    <string name="import_change">Ganti</string>
+    <string name="import_note">Isi file baru dibaca setelah password benar. Belum ada yang berubah di vault Anda.</string>
+    <string name="import_open">Buka file</string>
+    <string name="import_opening">Membuka file…</string>
+    <string name="import_wrong_password">Password salah atau file rusak.</string>
+    <string name="import_corrupt">File backup rusak dan tidak bisa diimport.</string>
+    <string name="import_not_stored">File ini bukan backup Stored.</string>
+    <string name="import_unsupported">Versi file backup ini tidak didukung.</string>
+    <string name="import_unsafe">File backup tidak bisa dibuka.</string>
+    <string name="import_opened">File berhasil dibuka</string>
+    <string name="import_created">Backup dibuat</string>
+    <string name="import_entries">Entri</string>
+    <string name="import_versions">Versi di riwayat</string>
+    <plurals name="import_replace_warning">
+        <item quantity="one">Vault saat ini (%d entri) akan diganti seluruhnya dengan isi backup ini.</item>
+        <item quantity="other">Vault saat ini (%d entri) akan diganti seluruhnya dengan isi backup ini.</item>
+    </plurals>
+    <string name="import_snapshot_note">Sebelum import, Stored menyimpan snapshot terenkripsi dari vault saat ini, jadi import bisa dibatalkan dari Pengaturan.</string>
+    <string name="import_replace">Ganti vault dengan backup</string>
+    <string name="import_snapshot_failed">Import dibatalkan: snapshot vault gagal dibuat.</string>
+    <string name="import_failed">Import gagal. Vault tidak berubah.</string>
+    <string name="vault_restored">Vault dipulihkan dari backup</string>
+    <string name="settings_undo_import">Batalkan import terakhir</string>
+    <string name="settings_undo_import_hint">Kembalikan vault ke kondisi sebelum import %1$s</string>
+    <string name="undo_import_title">Batalkan import?</string>
+    <string name="undo_import_body">Vault dikembalikan ke kondisi sebelum import %1$s. Semua perubahan sejak import itu akan hilang.</string>
+    <string name="undo_import_confirm">Kembalikan</string>
+    <string name="import_undone">Import dibatalkan</string>
+    <string name="undo_import_failed">Vault belum dikembalikan. Coba lagi.</string>
+    <string name="undo_import_unreadable">Snapshot tidak bisa dibuka.</string>
+
+    <!-- Tentang Stored (design.md 8) -->
+    <string name="settings_section_about">Tentang</string>
+    <string name="about_title">Tentang Stored</string>
+    <string name="about_version">Versi %1$s (%2$d)</string>
+    <string name="about_licenses">Lisensi pihak ketiga</string>
+    <string name="about_license_show">Lihat teks lisensi</string>
+    <string name="about_license_hide">Sembunyikan teks lisensi</string>
+    <string name="state_expanded">diperluas</string>
+    <string name="state_collapsed">diciutkan</string>
+</resources>
