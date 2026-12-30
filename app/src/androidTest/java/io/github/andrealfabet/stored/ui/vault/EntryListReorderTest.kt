@@ -26,6 +26,7 @@ import io.github.andrealfabet.stored.data.dao.EntryRowProjection
 import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -67,7 +68,7 @@ class EntryListReorderTest {
     private fun writes(): List<List<String>> = synchronized(writes) { writes.toList() }
 
     private fun show(prefs: InMemoryListPrefs = InMemoryListPrefs(SortMode.MANUAL)): InMemoryListPrefs {
-        val vm = EntryListViewModel(rows, prefs, access)
+        val vm = EntryListViewModel(rows, prefs, access, compute = Dispatchers.Main)
         compose.setContent { StoredTheme { EntryListRoute(vm, onAddEntry = {}, onSettings = {}) } }
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
         return prefs

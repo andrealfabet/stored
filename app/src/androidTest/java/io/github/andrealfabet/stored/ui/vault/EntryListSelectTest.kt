@@ -24,6 +24,7 @@ import io.github.andrealfabet.stored.domain.SortMode
 import io.github.andrealfabet.stored.ui.a11y.storedAndroidComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -73,12 +74,12 @@ class EntryListSelectTest {
         )
 
     private fun show() {
-        val vm = EntryListViewModel(rows, InMemoryListPrefs(SortMode.AZ), access)
+        val vm = EntryListViewModel(rows, InMemoryListPrefs(SortMode.AZ), access, compute = Dispatchers.Main)
         compose.setContent { StoredTheme { EntryListRoute(vm, onAddEntry = {}, onSettings = {}) } }
         awaitList()
     }
 
-    /** Rows are sorted off the main thread, which the test's idling does not wait for. */
+    /** Waits for the first list. Later changes are covered by idling: the ViewModel sorts on the main thread here. */
     private fun awaitList() =
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() ||
