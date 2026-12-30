@@ -82,5 +82,17 @@ jobs:
           api-level: ${{ matrix.api-level }}
           target: google_apis
           arch: x86_64
+          # The default is a 320x640 dp screen, smaller than the phones the UI tests are written for.
+          profile: pixel_6
           disable-animations: true
           script: ./gradlew connectedDebugAndroidTest --stacktrace
+      # The log does not name the failed tests.
+      - name: Keep the test report
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: instrumented-api-${{ matrix.api-level }}
+          path: |
+            app/build/reports/androidTests/connected
+            app/build/outputs/androidTest-results/connected
+          retention-days: 7

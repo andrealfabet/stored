@@ -33,6 +33,7 @@ import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
 import io.github.andrealfabet.stored.ui.secureDialogWindows
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Rule
@@ -63,12 +64,12 @@ class EntryListSortTest {
     ) = EntryRowProjection(id, sortIndex, title, url = null, username = null, changedAt = changedAt)
 
     private fun show() {
-        val vm = EntryListViewModel(rows, prefs)
+        val vm = EntryListViewModel(rows, prefs, compute = Dispatchers.Main)
         compose.setContent { StoredTheme { EntryListRoute(vm, onAddEntry = {}, onSettings = {}) } }
         awaitList()
     }
 
-    /** Rows are sorted off the main thread, which the test's idling does not wait for. */
+    /** Waits for the first list. Later changes are covered by idling: the ViewModel sorts on the main thread here. */
     private fun awaitList() {
         compose.waitUntil(5_000) { compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() }
     }
@@ -157,7 +158,7 @@ class EntryListSortTest {
                     onboarding = {},
                     locked = { Text("Stored terkunci") },
                     unlocked = {
-                        val vm = viewModel { EntryListViewModel(rows, prefs) }
+                        val vm = viewModel { EntryListViewModel(rows, prefs, compute = Dispatchers.Main) }
                         EntryListRoute(vm, onAddEntry = {}, onSettings = {})
                     },
                 )
@@ -176,7 +177,7 @@ class EntryListSortTest {
 
     @Test
     fun chipIsHiddenInSelectMode() {
-        val vm = EntryListViewModel(rows, prefs)
+        val vm = EntryListViewModel(rows, prefs, compute = Dispatchers.Main)
         compose.setContent { StoredTheme { EntryListRoute(vm, onAddEntry = {}, onSettings = {}) } }
         awaitList()
         chip("A–Z").assertExists()

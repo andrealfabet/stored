@@ -1,6 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <!--
-  Accepted findings of dependencyCheckAggregate (REQ-34.8, ADR-42), approved on 2026-12-29. Every entry names the
+  Accepted findings of dependencyCheckAggregate (REQ-34.8, ADR-42), approved on 2026-12-29 (opentelemetry-common on
+  2026-12-30). Every entry names the
   library and the CVEs, or the product it is mistaken for, gives the reason in <notes>, and ends on its "until" date:
   after that the finding fails the build again. Review it then; do not just move the date.
 -->
@@ -51,13 +52,10 @@
     </suppress>
     <suppress until="2027-03-31">
         <notes>
-            Not this product: the findings are in OpenTelemetry for Go and JavaScript, this is the Java API inside
+            Not this product: the finding is in OpenTelemetry for JavaScript, this is the Java API inside
             ktlint.
         </notes>
-        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-(api|context)@.*$</packageUrl>
-        <cve>CVE-2026-39882</cve>
-        <cve>CVE-2026-39883</cve>
-        <cve>CVE-2026-41178</cve>
+        <packageUrl regex="true">^pkg:maven/io\.opentelemetry/opentelemetry-(api|common|context)@.*$</packageUrl>
         <cve>CVE-2026-54285</cve>
     </suppress>
     <suppress until="2027-03-31">

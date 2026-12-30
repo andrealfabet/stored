@@ -58,9 +58,9 @@ class StoredDatabaseTest {
                 open.db.entryDao().insertWithFirstVersion(entry(), version())
             }
             val file = context.getDatabasePath(name)
-            val header = file.inputStream().use { it.readNBytes(16) }
-            assertFalse(header.contentEquals("SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)))
-            assertFalse(String(file.readBytes(), Charsets.ISO_8859_1).contains("Email"))
+            val content = file.readBytes()
+            assertFalse(content.copyOf(16).contentEquals("SQLite format 3\u0000".toByteArray(Charsets.US_ASCII)))
+            assertFalse(String(content, Charsets.ISO_8859_1).contains("Email"))
             assertThrows(Exception::class.java) {
                 SQLiteDatabase.openDatabase(file.path, null, SQLiteDatabase.OPEN_READONLY).use {
                     it.rawQuery("SELECT count(*) FROM sqlite_master", null).use { c -> c.moveToFirst() }

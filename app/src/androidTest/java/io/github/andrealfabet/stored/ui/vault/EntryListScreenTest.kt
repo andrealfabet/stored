@@ -38,6 +38,7 @@ import io.github.andrealfabet.stored.security.SessionState
 import io.github.andrealfabet.stored.ui.StoredRoot
 import io.github.andrealfabet.stored.ui.a11y.storedComposeRule
 import io.github.andrealfabet.stored.ui.designsystem.StoredTheme
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotSame
@@ -64,7 +65,7 @@ class EntryListScreenTest {
         awaitList()
     }
 
-    /** Rows are sorted off the main thread, which the test's idling does not wait for. */
+    /** Waits for the first list. Later changes are covered by idling: the ViewModel sorts on the main thread here. */
     private fun awaitList() =
         compose.waitUntil(5_000) {
             compose.onAllNodesWithTag(ENTRY_LIST_TAG).fetchSemanticsNodes().isNotEmpty() ||
@@ -82,6 +83,7 @@ class EntryListScreenTest {
                 },
                 read = { PasswordRead.Ok("k7#Qm2vX!pL9".toCharArray()) },
             ),
+            compute = Dispatchers.Main,
         )
 
     private fun copied(): List<String> = synchronized(copies) { copies.toList() }
